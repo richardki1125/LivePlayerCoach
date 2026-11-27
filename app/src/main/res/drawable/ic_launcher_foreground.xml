@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Felső fehér GPS Pin ív (vízszintesen kettévágva a pulzus hullámmal) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,26 C41.3,26 31,36.3 31,49 C31,50.1 31.1,51.2 31.3,52.2 L40.9,52.2 C40.5,51.2 40.3,50.1 40.3,49 C40.3,41.4 46.4,35.3 54,35.3 C61.6,35.3 67.7,41.4 67.7,49 C67.7,50.1 67.5,51.2 67.1,52.2 L76.7,52.2 C76.9,51.2 77,50.1 77,49 C77,36.3 66.7,26 54,26 Z" />
+
+    <!-- Alsó fehér GPS Pin csúcs (a pulzus vonal alatt) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M34.2,56.2 C38.7,66.2 49.4,76.8 54,81.4 C58.6,76.8 69.3,66.2 73.8,56.2 L62.0,56.2 L56.4,67.5 L53.4,59.5 L49.6,59.5 L45.2,56.2 Z" />
+
+    <!-- Derengő smaragdzöld aura a GPS csúcspont körül -->
+    <path android:pathData="M54,40.5 m-9,0 a9,9 0 1,0 18,0 a9,9 0 1,0 -18,0">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:centerX="54"
+                android:centerY="40.5"
+                android:gradientRadius="9"
+                android:type="radial">
+                <item android:color="#8800E676" android:offset="0.0" />
+                <item android:color="#0000E676" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Neon zöld ECG pulzus hullám (külső fénysáv) -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M24,54 L44.5,54 L47.8,48.2 L51.0,55.2 L54.0,41.0 L56.8,63.2 L60.2,54 L84,54"
+        android:strokeWidth="4.6"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeColor="#3A00E676" />
+
+    <!-- Neon zöld ECG pulzus hullám (éles fővonal) -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M24,54 L44.5,54 L47.8,48.2 L51.0,55.2 L54.0,41.0 L56.8,63.2 L60.2,54 L84,54"
+        android:strokeWidth="2.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeColor="#00E676" />
+
+    <!-- Világító GPS beacon pont a pulzus csúcsán -->
+    <path
+        android:fillColor="#00E676"
+        android:pathData="M54,40.5 m-3.3,0 a3.3,3.3 0 1,0 6.6,0 a3.3,3.3 0 1,0 -6.6,0" />
+
+</vector>

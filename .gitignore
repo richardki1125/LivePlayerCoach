@@ -1,0 +1,57 @@
+# --- Node.js & TypeScript Backend ---
+node_modules/
+dist/
+*.tsbuildinfo
+coverage/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# --- Environment & Secrets ---
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+*.p12
+google-services.json
+
+# --- Android / Gradle / Kotlin ---
+.gradle/
+.kotlin/
+build/
+**/build/
+local.properties
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.ap_
+*.aab
+*.dex
+*.class
+*.hprof
+*.bin
+*.lock
+proguard/
+lint-results*.html
+lint-results*.xml
+
+# --- IDE & Editors ---
+.idea/
+*.iml
+*.iws
+*.ipr
+.vscode/
+.navigation/
+
+# --- OS & Temporary Files ---
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
+*.tmp
+*.temp
+*.swp
+*.bak

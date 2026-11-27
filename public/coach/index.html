@@ -1,0 +1,2832 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" type="image/svg+xml" href="/coach/favicon.svg" />
+  <link rel="apple-touch-icon" href="/coach/icon-512.png" />
+  <title>Live Player Coach – 5v5 Web Dashboard</title>
+  <style>
+    :root {
+      /* Exact match with Android LivePlayerColors */
+      --bg-deep: #060c14;
+      --bg-mid: #0a1420;
+      --bg-emerald: #0a1d19;
+      --surface: #101a26;
+      --surface-elevated: #162333;
+      --border: #223247;
+      --border-bright: #334863;
+      --text: #f8fafc;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+
+      --emerald: #00e676;
+      --emerald-dark: #0a291b;
+      --sky: #38bdf8;
+      --cyan: #22d3ee;
+      --amber: #ffb300;
+      --orange: #ff9800;
+      --red: #ff5252;
+      --purple: #8b5cf6;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background:
+        radial-gradient(circle at 18% 0%, rgba(0, 230, 118, 0.10), transparent 38%),
+        radial-gradient(circle at 86% 10%, rgba(56, 189, 248, 0.08), transparent 34%),
+        linear-gradient(180deg, var(--bg-deep) 0%, var(--bg-mid) 52%, var(--bg-emerald) 100%);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 20px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .container {
+      max-width: 1400px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .hidden { display: none !important; }
+
+    /* ─── TOP NAVBAR ─────────────────────────────────────────────────────── */
+    .topbar {
+      background: rgba(16, 26, 38, 0.86);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 14px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+    }
+
+    .brand-wrap {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .brand-icon {
+      width: 48px;
+      height: 48px;
+      border-radius: 14px;
+      border: 1.5px solid rgba(0, 230, 118, 0.55);
+      box-shadow: 0 0 22px rgba(0, 230, 118, 0.22);
+      overflow: hidden;
+      flex-shrink: 0;
+      background: var(--bg-deep);
+    }
+
+    .brand-icon img {
+      width: 100%;
+      height: 100%;
+      display: block;
+      object-fit: cover;
+    }
+
+    .brand { display: flex; flex-direction: column; gap: 2px; }
+    .brand-kicker {
+      font-size: 11px;
+      font-weight: 900;
+      letter-spacing: 2px;
+      color: var(--emerald);
+    }
+    .brand-title {
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: -0.2px;
+      color: var(--text);
+    }
+    .brand-sub { font-size: 12px; color: var(--text-secondary); }
+
+    .wifi-box {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      background: var(--bg-deep);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 8px 12px;
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .wifi-url {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      color: var(--sky);
+      font-weight: 700;
+      font-size: 13px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.4px;
+      border: 1px solid var(--border);
+      background: var(--bg-deep);
+    }
+
+    .pill-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    .pill.running .pill-dot,
+    .pill.lobby .pill-dot {
+      animation: pulseDot 1.3s ease-in-out infinite;
+    }
+
+    @keyframes pulseDot {
+      0%, 100% { opacity: 0.35; transform: scale(0.9); }
+      50% { opacity: 1; transform: scale(1.15); }
+    }
+
+    .pill.running { border-color: rgba(0,230,118,0.65); color: var(--emerald); background: rgba(0,230,118,0.12); }
+    .pill.lobby { border-color: rgba(56,189,248,0.65); color: var(--sky); background: rgba(56,189,248,0.12); }
+    .pill.paused { border-color: rgba(255,179,0,0.65); color: var(--amber); background: rgba(255,179,0,0.12); }
+    .pill.finished { border-color: rgba(139,92,246,0.7); color: #ddd6fe; background: rgba(139,92,246,0.18); }
+    .pill.idle { border-color: var(--border-bright); color: var(--text-secondary); }
+
+    /* ─── CONTROLS CARD ──────────────────────────────────────────────────── */
+    .controls-wrapper {
+      background: rgba(16, 26, 38, 0.88);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 16px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
+    }
+
+    .control-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .control-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .group-label {
+      font-size: 10px;
+      font-weight: 900;
+      letter-spacing: 1.2px;
+      color: var(--text-muted);
+      background: var(--bg-deep);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 5px 9px;
+      text-transform: uppercase;
+    }
+
+    .pitch-fixed-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--emerald);
+      background: rgba(0, 230, 118, 0.10);
+      border: 1px solid rgba(0, 230, 118, 0.35);
+      border-radius: 10px;
+      padding: 8px 12px;
+    }
+
+    .divider { height: 1px; background: var(--border); width: 100%; }
+
+    input[type="text"] {
+      background: var(--bg-deep);
+      border: 1px solid var(--border-bright);
+      color: var(--text);
+      border-radius: 12px;
+      padding: 10px 13px;
+      font-size: 14px;
+      min-width: 210px;
+      outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    input[type="text"]:focus {
+      border-color: var(--emerald);
+      box-shadow: 0 0 0 3px rgba(0, 230, 118, 0.14);
+    }
+
+    button {
+      border: none;
+      border-radius: 12px;
+      padding: 10px 16px;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: transform 0.12s ease, opacity 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    button:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.06); }
+    button:active:not(:disabled) { transform: scale(0.98); }
+    button:disabled { opacity: 0.35; cursor: not-allowed; }
+
+    .btn-green { background: var(--emerald); color: #04140b; box-shadow: 0 4px 16px rgba(0, 230, 118, 0.22); }
+    .btn-blue { background: var(--sky); color: #04131d; box-shadow: 0 4px 14px rgba(56, 189, 248, 0.2); }
+    .btn-amber { background: var(--amber); color: #191202; }
+    .btn-red { background: var(--red); color: #fff; }
+    .btn-purple { background: var(--purple); color: #fff; box-shadow: 0 4px 14px rgba(139, 92, 246, 0.25); }
+    .btn-outline { background: transparent; color: #fca5a5; border: 1px solid rgba(255, 82, 82, 0.55); }
+    .btn-outline-emerald { background: rgba(0, 230, 118, 0.10); color: var(--emerald); border: 1px solid rgba(0, 230, 118, 0.5); }
+    .btn-ghost { background: var(--surface-elevated); color: var(--text); border: 1px solid var(--border-bright); padding: 8px 12px; font-size: 12px; }
+
+    .session-meta {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .session-code-box {
+      background: var(--bg-deep);
+      border: 1.5px solid var(--emerald);
+      border-radius: 12px;
+      padding: 6px 16px;
+      text-align: center;
+      box-shadow: 0 0 18px rgba(0, 230, 118, 0.14);
+    }
+
+    .session-code-label { font-size: 10px; color: var(--text-muted); letter-spacing: 1.2px; font-weight: 800; }
+    .session-code-val {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 22px;
+      font-weight: 900;
+      color: var(--emerald);
+      letter-spacing: 3px;
+    }
+
+    .timer-box {
+      background: var(--bg-deep);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 6px 16px;
+      text-align: center;
+      min-width: 112px;
+    }
+
+    .timer-val {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 24px;
+      font-weight: 900;
+      color: var(--text);
+    }
+
+    /* ─── MAIN 2-COLUMN GRID ─────────────────────────────────────────────── */
+    .main-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.48fr) minmax(330px, 1fr);
+      gap: 16px;
+    }
+
+    @media (max-width: 980px) {
+      .main-grid { grid-template-columns: 1fr; }
+    }
+
+    .panel {
+      background: rgba(16, 26, 38, 0.88);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.25);
+    }
+
+    .panel-title {
+      font-size: 12px;
+      font-weight: 900;
+      letter-spacing: 1px;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .sync-badge {
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--emerald);
+      background: rgba(0,230,118,0.12);
+      border: 1px solid rgba(0,230,118,0.45);
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+
+    .sync-badge.fallback {
+      color: var(--amber);
+      background: rgba(255,179,0,0.12);
+      border-color: rgba(255,179,0,0.45);
+    }
+
+    .pitch-wrap {
+      width: 100%;
+      aspect-ratio: 2 / 1;
+      background: #0b2416;
+      border: 1.5px solid rgba(0, 230, 118, 0.45);
+      border-radius: 14px;
+      overflow: hidden;
+      position: relative;
+      box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.45), 0 8px 24px rgba(0, 0, 0, 0.35);
+    }
+
+    canvas#pitchCanvas,
+    canvas#summaryPitchCanvas,
+    canvas#summaryTimelineCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    canvas#pitchCanvas { cursor: pointer; }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    @media (max-width: 640px) {
+      .metrics-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    .metric-tile {
+      background: var(--bg-deep);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .metric-label { font-size: 10px; color: var(--text-muted); font-weight: 800; letter-spacing: 0.7px; }
+    .metric-value { font-size: 20px; font-weight: 900; letter-spacing: -0.3px; }
+    .metric-sub { font-size: 11px; color: var(--text-secondary); font-weight: 600; }
+
+    /* ─── WHITE & BLACK ROSTERS ──────────────────────────────────────────── */
+    .teams-stack { display: flex; flex-direction: column; gap: 14px; }
+
+    .team-block {
+      background: var(--bg-deep);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+    }
+
+    .team-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+      font-size: 13px;
+      font-weight: 900;
+      letter-spacing: 0.6px;
+    }
+
+    .team-dot {
+      display: inline-block;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      margin-right: 8px;
+      vertical-align: middle;
+    }
+    .team-dot.white { background: #f8fafc; border: 1.5px solid #cbd5e1; box-shadow: 0 0 8px rgba(255,255,255,0.35); }
+    .team-dot.black { background: #090d12; border: 1.5px solid #94a3b8; }
+
+    .roster-list { display: flex; flex-direction: column; gap: 7px; }
+
+    .player-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 9px 12px;
+      border-radius: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-size: 13px;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s, transform 0.1s;
+    }
+    .player-row:hover:not(.offline) { border-color: var(--border-bright); background: var(--surface-elevated); }
+    .player-row.offline { opacity: 0.42; cursor: default; background: rgba(16, 26, 38, 0.45); }
+    .player-row.selected {
+      border-color: var(--emerald);
+      background: rgba(0, 230, 118, 0.12);
+      box-shadow: 0 0 0 1px rgba(0, 230, 118, 0.25);
+    }
+
+    .player-left { display: flex; align-items: center; gap: 10px; font-weight: 700; }
+
+    .jersey-badge {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: 900;
+      flex-shrink: 0;
+    }
+    .jersey-badge.white { background: #f8fafc; color: #0f172a; }
+    .jersey-badge.black { background: #090d12; color: #f8fafc; border: 1.5px solid #94a3b8; }
+
+    .player-stats { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--text-secondary); }
+
+    .gps-tag { font-size: 10px; font-weight: 800; padding: 3px 7px; border-radius: 6px; }
+    .gps-tag.ok { background: rgba(0,230,118,0.16); color: var(--emerald); border: 1px solid rgba(0,230,118,0.35); }
+    .gps-tag.wait { background: rgba(255,179,0,0.16); color: var(--amber); border: 1px solid rgba(255,179,0,0.35); }
+
+    /* ─── SAVED HISTORY ──────────────────────────────────────────────────── */
+    .history-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+      gap: 12px;
+    }
+
+    .history-item {
+      background: var(--bg-deep);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      font-size: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      cursor: pointer;
+      transition: border-color 0.15s, transform 0.15s, background 0.15s;
+    }
+    .history-item:hover {
+      border-color: rgba(0, 230, 118, 0.55);
+      background: rgba(16, 26, 38, 0.95);
+      transform: translateY(-2px);
+    }
+    .history-open-cue {
+      margin-top: 4px;
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--sky);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    /* ═══════════════════════════════════════════════════════════════════════
+       POST-GAME PERFORMANCE SUMMARY VIEW
+       ═══════════════════════════════════════════════════════════════════════ */
+    .summary-shell {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      animation: fadeSlideIn 0.24s ease-out;
+    }
+
+    @keyframes fadeSlideIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .summary-hero {
+      background:
+        radial-gradient(circle at 12% 10%, rgba(0, 230, 118, 0.15), transparent 45%),
+        radial-gradient(circle at 88% 15%, rgba(139, 92, 246, 0.14), transparent 40%),
+        rgba(16, 26, 38, 0.94);
+      border: 1.5px solid rgba(0, 230, 118, 0.4);
+      border-radius: 20px;
+      padding: 20px 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.4);
+    }
+
+    .summary-hero-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .summary-title-group { display: flex; align-items: center; gap: 14px; }
+    .summary-kicker {
+      font-size: 11px;
+      font-weight: 900;
+      letter-spacing: 1.8px;
+      color: var(--emerald);
+      text-transform: uppercase;
+    }
+    .summary-title {
+      font-size: 24px;
+      font-weight: 900;
+      letter-spacing: -0.4px;
+      color: var(--text);
+    }
+    .summary-meta-line {
+      font-size: 13px;
+      color: var(--text-secondary);
+      margin-top: 2px;
+    }
+
+    .summary-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .summary-kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    @media (max-width: 1024px) {
+      .summary-kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+    @media (max-width: 600px) {
+      .summary-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    .kpi-card {
+      background: rgba(6, 12, 20, 0.85);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 13px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    /* ─── AWARDS GRID (6 HIGHLIGHTS) ─────────────────────────────────────── */
+    .awards-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    @media (max-width: 980px) {
+      .awards-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 600px) {
+      .awards-grid { grid-template-columns: 1fr; }
+    }
+
+    .award-card {
+      background: var(--bg-deep);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 15px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      position: relative;
+      overflow: hidden;
+      transition: transform 0.14s ease, border-color 0.14s ease;
+    }
+    .award-card.clickable { cursor: pointer; }
+    .award-card.clickable:hover { transform: translateY(-2px); border-color: var(--border-bright); }
+    .award-card::before {
+      content: "";
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 3px;
+      background: var(--accent-color, var(--emerald));
+    }
+
+    .award-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .award-icon {
+      font-size: 22px;
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .award-kicker {
+      font-size: 10px;
+      font-weight: 900;
+      letter-spacing: 1px;
+      color: var(--accent-color, var(--emerald));
+    }
+    .award-title {
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--text);
+    }
+    .award-value {
+      font-size: 26px;
+      font-weight: 900;
+      letter-spacing: -0.5px;
+      color: var(--accent-color, var(--emerald));
+      line-height: 1.1;
+    }
+    .award-player {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--text);
+    }
+    .award-detail {
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      line-height: 1.45;
+    }
+
+    /* ─── INSIGHTS (ÉRDEKESSÉGEK) ────────────────────────────────────────── */
+    .insights-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+    }
+    @media (max-width: 1024px) {
+      .insights-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 640px) {
+      .insights-grid { grid-template-columns: 1fr; }
+    }
+
+    .insight-card {
+      background: var(--bg-deep);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 15px;
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+    }
+    .insight-icon {
+      font-size: 20px;
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: rgba(56, 189, 248, 0.10);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .insight-cat {
+      font-size: 10px;
+      font-weight: 900;
+      letter-spacing: 0.9px;
+      color: var(--sky);
+      text-transform: uppercase;
+    }
+    .insight-title {
+      font-size: 13.5px;
+      font-weight: 800;
+      color: var(--text);
+      margin: 2px 0 4px;
+    }
+    .insight-detail {
+      font-size: 12px;
+      color: var(--text-secondary);
+      line-height: 1.45;
+    }
+
+    /* ─── WHITE vs BLACK TEAM COMPARISON ─────────────────────────────────── */
+    .team-vs-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 14px;
+      font-weight: 900;
+      padding: 6px 4px;
+    }
+    .team-compare-rows {
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+    .compare-row {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .compare-row-top {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      font-size: 12px;
+      font-weight: 800;
+    }
+    .compare-val-white { color: #f8fafc; text-align: left; }
+    .compare-label { color: var(--text-muted); font-size: 11px; letter-spacing: 0.7px; text-transform: uppercase; text-align: center; }
+    .compare-val-black { color: var(--sky); text-align: right; }
+    .compare-bar-track {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+      height: 10px;
+    }
+    .compare-half {
+      background: var(--bg-deep);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      overflow: hidden;
+      display: flex;
+    }
+    .compare-half.left { justify-content: flex-end; }
+    .compare-half.right { justify-content: flex-start; }
+    .compare-fill-white {
+      height: 100%;
+      background: linear-gradient(90deg, #cbd5e1, #ffffff);
+      border-radius: 4px;
+    }
+    .compare-fill-black {
+      height: 100%;
+      background: linear-gradient(90deg, var(--sky), var(--emerald));
+      border-radius: 4px;
+    }
+
+    /* ─── SORTABLE PLAYERS TABLE ─────────────────────────────────────────── */
+    .table-scroll {
+      width: 100%;
+      overflow-x: auto;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      background: var(--bg-deep);
+    }
+
+    table.perf-table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 820px;
+      font-size: 13px;
+    }
+
+    table.perf-table th {
+      text-align: left;
+      padding: 12px 12px;
+      font-size: 10.5px;
+      font-weight: 900;
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+      user-select: none;
+      white-space: nowrap;
+    }
+    table.perf-table th:hover { color: var(--emerald); }
+    table.perf-table th.sorted { color: var(--emerald); }
+
+    table.perf-table td {
+      padding: 11px 12px;
+      border-bottom: 1px solid rgba(34, 50, 71, 0.55);
+      vertical-align: middle;
+      white-space: nowrap;
+    }
+    table.perf-table tbody tr {
+      cursor: pointer;
+      transition: background 0.12s;
+    }
+    table.perf-table tbody tr:hover { background: rgba(22, 35, 51, 0.8); }
+    table.perf-table tbody tr.selected {
+      background: rgba(0, 230, 118, 0.11);
+      box-shadow: inset 3px 0 0 var(--emerald);
+    }
+
+    .sub-cell { display: block; font-size: 11px; color: var(--text-muted); font-weight: 600; margin-top: 2px; }
+    .score-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 44px;
+      padding: 4px 9px;
+      border-radius: 999px;
+      font-weight: 900;
+      font-size: 12px;
+    }
+    .score-high { background: rgba(0, 230, 118, 0.18); color: var(--emerald); border: 1px solid rgba(0, 230, 118, 0.5); }
+    .score-mid { background: rgba(56, 189, 248, 0.16); color: var(--sky); border: 1px solid rgba(56, 189, 248, 0.45); }
+    .score-low { background: rgba(255, 179, 0, 0.15); color: var(--amber); border: 1px solid rgba(255, 179, 0, 0.45); }
+
+    /* ─── INDIVIDUAL DEEP DIVE ───────────────────────────────────────────── */
+    .player-chip-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .player-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 12px;
+      border-radius: 10px;
+      background: var(--bg-deep);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .player-chip.active {
+      border-color: var(--emerald);
+      background: rgba(0, 230, 118, 0.14);
+      color: var(--emerald);
+    }
+
+    .indiv-kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 10px;
+    }
+    @media (max-width: 1100px) {
+      .indiv-kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+    @media (max-width: 600px) {
+      .indiv-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    .hr-zone-bar {
+      height: 18px;
+      border-radius: 8px;
+      overflow: hidden;
+      display: flex;
+      background: var(--bg-deep);
+      border: 1px solid var(--border);
+    }
+    .hr-zone-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      margin-top: 8px;
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      font-weight: 700;
+    }
+    .hr-dot {
+      display: inline-block;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      margin-right: 5px;
+    }
+
+    .charts-grid {
+      display: grid;
+      grid-template-columns: 1.1fr 1fr;
+      gap: 14px;
+    }
+    @media (max-width: 960px) {
+      .charts-grid { grid-template-columns: 1fr; }
+    }
+
+    .chart-card {
+      background: var(--bg-deep);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .timeline-wrap {
+      width: 100%;
+      aspect-ratio: 2 / 1;
+      min-height: 210px;
+      border-radius: 10px;
+      overflow: hidden;
+      background: rgba(16, 26, 38, 0.55);
+      border: 1px solid var(--border);
+    }
+
+    .sprint-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 4px;
+    }
+    .sprint-pill {
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 5px 10px;
+      border-radius: 8px;
+      background: rgba(0, 230, 118, 0.1);
+      border: 1px solid rgba(0, 230, 118, 0.35);
+      color: var(--text);
+    }
+    .sprint-pill.longest {
+      background: rgba(255, 179, 0, 0.16);
+      border-color: rgba(255, 179, 0, 0.7);
+      color: #fde68a;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 22px;
+      right: 22px;
+      background: var(--surface-elevated);
+      border: 1px solid var(--emerald);
+      color: var(--text);
+      padding: 12px 18px;
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 700;
+      box-shadow: 0 12px 32px rgba(0,0,0,0.5);
+      display: none;
+      z-index: 99;
+    }
+
+    @media (max-width: 640px) {
+      body { padding: 12px; }
+      .topbar, .controls-wrapper, .panel, .summary-hero { padding: 14px; border-radius: 14px; }
+      input[type="text"] { min-width: 100%; }
+      .summary-title { font-size: 19px; }
+    }
+
+    @media print {
+      body { background: #0a1420 !important; padding: 10px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      #liveDashboardView, .summary-actions, .toast { display: none !important; }
+      #summaryView { display: flex !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- ════════════════════════════════════════════════════════════════════
+         1. ÉLŐ DASHBOARD NÉZET
+         ════════════════════════════════════════════════════════════════════ -->
+    <div id="liveDashboardView" style="display:flex;flex-direction:column;gap:16px;">
+      <!-- TOP BAR -->
+      <div class="topbar">
+        <div class="brand-wrap">
+          <div class="brand-icon">
+            <img src="/coach/favicon.svg" alt="Live Player Coach ikon" />
+          </div>
+          <div class="brand">
+            <div class="brand-kicker">LIVE PLAYER COACH</div>
+            <div class="brand-title">Web Coach Dashboard</div>
+            <div class="brand-sub">5v5 Kispálya (40×20m) • Valós idejű 60 FPS GPS szinkron • Böngészős edzői felület</div>
+          </div>
+        </div>
+
+        <div class="wifi-box">
+          <span>Android Játékos app szerver:</span>
+          <span class="wifi-url" id="wifiUrlText">Betöltés...</span>
+          <button class="btn-ghost" id="btnCopyUrl" type="button">Másolás</button>
+        </div>
+
+        <div class="pill idle" id="statusPill">
+          <span class="pill-dot"></span>
+          <span id="statusPillText">NINCS AKTÍV SESSION</span>
+        </div>
+      </div>
+
+      <!-- SEPARATED SESSION & GAME CONTROLS -->
+      <div class="controls-wrapper">
+        <div class="control-row">
+          <div class="control-group">
+            <span class="group-label">1. Session</span>
+            <input id="sessionTitleInput" type="text" value="5v5 Edzés" placeholder="Session neve (pl. 5v5 Edzés)" />
+            <button id="btnOpenSession" class="btn-blue" type="button">Session indítása</button>
+            <button id="btnCloseSession" class="btn-outline" type="button" disabled>Session bezárása (mentés nélkül)</button>
+          </div>
+
+          <div class="session-meta">
+            <div class="session-code-box">
+              <div class="session-code-label">SESSION KÓD</div>
+              <div class="session-code-val" id="sessionCodeVal">----</div>
+            </div>
+            <div class="timer-box">
+              <div class="session-code-label">JÁTÉKIDŐ</div>
+              <div class="timer-val" id="timerVal">00:00</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="control-row">
+          <div class="control-group">
+            <span class="group-label">2. Játék</span>
+            <button id="btnStartGame" class="btn-green" type="button" disabled>▶ Játék indítása</button>
+            <button id="btnPauseGame" class="btn-amber" type="button" disabled>⏸ Szünet</button>
+            <button id="btnEndGame" class="btn-red" type="button" disabled>■ Játék vége</button>
+            <button id="btnOpenSummary" class="btn-outline-emerald hidden" type="button">📊 Játék összesítés</button>
+          </div>
+
+          <div class="control-group">
+            <span class="group-label">3. Mentés &amp; Pálya</span>
+            <button id="btnSaveGame" class="btn-purple" type="button" disabled>💾 Játék mentése (DB)</button>
+            <span class="pitch-fixed-tag">🏟️ 40×20m 5v5 Kispálya</span>
+            <button id="btnCalibratePitch" class="btn-ghost" type="button" disabled>🎯 Pálya közép kalibrálása</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- MAIN CONTENT -->
+      <div class="main-grid">
+        <div class="panel">
+          <div class="panel-title">
+            <span id="pitchHeaderLabel">ÉLŐ 5v5 KISPÁLYA (40×20m) • 60 FPS SIMÍTOTT MOZGÁS</span>
+            <div style="display:flex;align-items:center;gap:10px;">
+              <span class="sync-badge" id="syncBadge">⚡ ÉLŐ SZINKRON</span>
+              <span id="onlineCountLabel" style="color:var(--text);">0 játékos online</span>
+            </div>
+          </div>
+
+          <div class="pitch-wrap">
+            <canvas id="pitchCanvas" width="1000" height="500"></canvas>
+          </div>
+
+          <div class="panel-title">
+            <span id="selectedPlayerTitle" style="color:var(--text);">KIVÁLASZTOTT JÁTÉKOS: Nincs kiválasztva</span>
+            <span id="selectedPlayerCoords" style="font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; color: var(--sky);"></span>
+          </div>
+
+          <div class="metrics-grid">
+            <div class="metric-tile">
+              <div class="metric-label">PULZUS (SZIMULÁLT)</div>
+              <div class="metric-value" style="color: var(--red)" id="mHeartRate">-- bpm</div>
+            </div>
+            <div class="metric-tile">
+              <div class="metric-label">SEBESSÉG</div>
+              <div class="metric-value" style="color: var(--amber)" id="mSpeed">-- km/h</div>
+            </div>
+            <div class="metric-tile">
+              <div class="metric-label">MEGTETT TÁV</div>
+              <div class="metric-value" style="color: var(--sky)" id="mDistance">-- m</div>
+            </div>
+            <div class="metric-tile">
+              <div class="metric-label">MAX SEB. / SPRINTEK</div>
+              <div class="metric-value" style="color: var(--emerald)" id="mSprints">--</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-title">
+            <span>CSAPATOK (1 KAPUS + 4 JÁTÉKOS / CSAPAT)</span>
+          </div>
+
+          <div class="teams-stack">
+            <div class="team-block">
+              <div class="team-header">
+                <span><span class="team-dot white"></span>FEHÉR CSAPAT</span>
+                <span id="whiteCount" style="color: var(--text-secondary)">0/5 online</span>
+              </div>
+              <div class="roster-list" id="whiteRoster"></div>
+            </div>
+
+            <div class="team-block">
+              <div class="team-header">
+                <span><span class="team-dot black"></span>FEKETE CSAPAT</span>
+                <span id="blackCount" style="color: var(--text-secondary)">0/5 online</span>
+              </div>
+              <div class="roster-list" id="blackRoster"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SAVED SESSIONS -->
+      <div class="panel">
+        <div class="panel-title">
+          <span>MENTETT JÁTÉKOK (KATTINTS EGY MECCSRE A RÉSZLETES ÖSSZESÍTÉSHEZ)</span>
+          <button class="btn-ghost" id="btnRefreshHistory" type="button">Frissítés</button>
+        </div>
+        <div class="history-list" id="historyList">
+          <div style="color: var(--text-muted); font-size: 13px;">Betöltés...</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ════════════════════════════════════════════════════════════════════
+         2. JÁTÉK VÉGE TELJESÍTMÉNY-ÖSSZESÍTŐ NÉZET
+         ════════════════════════════════════════════════════════════════════ -->
+    <div id="summaryView" class="summary-shell hidden">
+      <!-- HERO HEADER + KPIs -->
+      <div class="summary-hero">
+        <div class="summary-hero-top">
+          <div class="summary-title-group">
+            <div class="brand-icon">
+              <img src="/coach/favicon.svg" alt="Live Player Coach ikon" />
+            </div>
+            <div>
+              <div class="summary-kicker" id="sumKicker">JÁTÉK VÉGE • TELJESÍTMÉNY ÖSSZESÍTÉS</div>
+              <div class="summary-title" id="sumTitle">5v5 Edzés (#1)</div>
+              <div class="summary-meta-line" id="sumMetaLine">40×20m 5v5 Kispálya • 00:00 • 0 résztvevő</div>
+            </div>
+          </div>
+
+          <div class="summary-actions">
+            <button id="btnSumSave" class="btn-purple" type="button">💾 Játék mentése (DB)</button>
+            <button id="btnSumBack" class="btn-green" type="button">↩ Vissza a pályához</button>
+            <button id="btnSumPrint" class="btn-ghost" type="button">🖨 Nyomtatás / PDF</button>
+            <button id="btnSumJson" class="btn-ghost" type="button">⬇ JSON</button>
+            <button id="btnSumCloseSession" class="btn-outline" type="button">✕ Session bezárása</button>
+          </div>
+        </div>
+
+        <div class="summary-kpi-grid" id="sumKpiGrid"></div>
+      </div>
+
+      <!-- 6 HERO AWARDS -->
+      <div class="panel">
+        <div class="panel-title">
+          <span>🏅 MECCS REKORDOK ÉS KÜLÖNDÍJAK</span>
+          <span style="font-size:11px;color:var(--text-muted);" id="sumSprintRuleHint">Sprint küszöb: ≥ 14.0 km/h (5v5 kispálya)</span>
+        </div>
+        <div class="awards-grid" id="sumAwardsGrid"></div>
+      </div>
+
+      <!-- AUTOMATIC INSIGHTS (ÉRDEKESSÉGEK) -->
+      <div class="panel">
+        <div class="panel-title">
+          <span>💡 ÉRDEKESSÉGEK ÉS MECCS TÉNYEK</span>
+          <span style="font-size:11px;color:var(--text-muted);">Automatikus elemzés a valós adatok alapján</span>
+        </div>
+        <div class="insights-grid" id="sumInsightsGrid"></div>
+      </div>
+
+      <!-- WHITE vs BLACK TEAM COMPARISON -->
+      <div class="panel" id="sumTeamComparePanel">
+        <div class="panel-title">
+          <span>⚔️ FEHÉR vs. FEKETE CSAPAT ÖSSZEHASONLÍTÁS</span>
+          <span id="sumTeamSplitLabel" style="font-size:11px;color:var(--text-secondary);"></span>
+        </div>
+        <div id="sumTeamCompareBody"></div>
+      </div>
+
+      <!-- SORTABLE ALL-PLAYERS TABLE -->
+      <div class="panel">
+        <div class="panel-title">
+          <span>📊 MINDEN RÉSZTVEVŐ JÁTÉKOS TELJESÍTMÉNYE</span>
+          <span style="font-size:11px;color:var(--text-muted);">Kattints egy oszlopra a rendezéshez, vagy egy sorra az egyéni elemzéshez</span>
+        </div>
+        <div class="table-scroll">
+          <table class="perf-table">
+            <thead>
+              <tr id="sumTableHead">
+                <th data-sort="name">Játékos</th>
+                <th data-sort="distanceMeters">Megtett táv</th>
+                <th data-sort="maxSpeedKmh">Csúcssebesség</th>
+                <th data-sort="longestSprintMeters">Leghosszabb sprint</th>
+                <th data-sort="sprintCount">Sprintek</th>
+                <th data-sort="maxHeartRate">Max / Átl. pulzus</th>
+                <th data-sort="activeMotionPercent">Aktív mozgás</th>
+                <th data-sort="performanceScore" class="sorted">Pontszám ▼</th>
+              </tr>
+            </thead>
+            <tbody id="sumTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- INDIVIDUAL PLAYER DEEP DIVE -->
+      <div class="panel" id="sumIndividualPanel">
+        <div class="panel-title">
+          <span id="sumIndivTitle">👤 EGYÉNI RÉSZLETES ELEMZÉS</span>
+          <span id="sumIndivSub" style="font-size:11px;color:var(--text-secondary);"></span>
+        </div>
+
+        <div class="player-chip-bar" id="sumPlayerChips"></div>
+        <div class="indiv-kpi-grid" id="sumIndivKpis"></div>
+
+        <div>
+          <div style="font-size:11px;font-weight:900;letter-spacing:0.8px;color:var(--text-muted);margin-bottom:7px;">
+            PULZUSZÓNÁK MEGOSZLÁSA (Z1–Z5)
+          </div>
+          <div class="hr-zone-bar" id="sumHrZoneBar"></div>
+          <div class="hr-zone-legend" id="sumHrZoneLegend"></div>
+        </div>
+
+        <div class="charts-grid">
+          <div class="chart-card">
+            <div class="panel-title">
+              <span>📈 PULZUS &amp; SEBESSÉG IDŐSOR</span>
+              <span style="font-size:10.5px;color:var(--text-muted);">Piros: Pulzus • Zöld: Sebesség • Szaggatott: 14 km/h sprint</span>
+            </div>
+            <div class="timeline-wrap">
+              <canvas id="summaryTimelineCanvas" width="760" height="380"></canvas>
+            </div>
+          </div>
+
+          <div class="chart-card">
+            <div class="panel-title">
+              <span>🏟️ HŐTÉRKÉP ÉS SPRINT VEKTOROK (40×20m)</span>
+              <span style="font-size:10.5px;color:var(--amber);">Arany nyíl = Leghosszabb sprint</span>
+            </div>
+            <div class="pitch-wrap">
+              <canvas id="summaryPitchCanvas" width="760" height="380"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <div id="sumPlayerSprintsWrap" class="hidden">
+          <div style="font-size:11px;font-weight:900;letter-spacing:0.8px;color:var(--text-muted);margin-bottom:6px;">
+            RÖGZÍTETT SPRINTEK RÉSZLETEZÉSE
+          </div>
+          <div class="sprint-chips" id="sumPlayerSprintsList"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const FIXED_PITCH = { lengthMeters: 40, widthMeters: 20 };
+    const LIVE_SPRINT_THRESHOLD_KMH = 14.0;
+
+    const state = {
+      activeSession: null,
+      livePlayers: [],
+      visualPos: new Map(),
+      trackedStats: new Map(),
+      selectedPlayerId: null,
+      lastSavedGameKey: null,
+      sseConnected: false,
+      pollInFlight: false,
+      lastSampleRecordedSecond: -1,
+      wifiUrl: window.location.origin + '/',
+      // Summary state
+      latestGameSummary: null,
+      viewedSummary: null,
+      viewedSummaryIsHistory: false,
+      summarySelectedPlayerId: null,
+      summarySortKey: 'performanceScore',
+      summarySortDir: 'desc',
+      historyItems: []
+    };
+
+    const $ = (id) => document.getElementById(id);
+    const canvas = $('pitchCanvas');
+    const ctx = canvas.getContext('2d');
+
+    function showToast(msg) {
+      const el = $('toast');
+      el.textContent = msg;
+      el.style.display = 'block';
+      clearTimeout(el._timer);
+      el._timer = setTimeout(() => { el.style.display = 'none'; }, 3500);
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function formatTime(totalSeconds) {
+      const sec = Math.max(0, Math.floor(totalSeconds || 0));
+      const m = String(Math.floor(sec / 60)).padStart(2, '0');
+      const s = String(sec % 60).padStart(2, '0');
+      return `${m}:${s}`;
+    }
+
+    function formatDist(meters) {
+      const m = Number(meters || 0);
+      if (m >= 1000) return `${(m / 1000).toFixed(2)} km`;
+      return `${Math.round(m)} m`;
+    }
+
+    function currentGameKey() {
+      if (!state.activeSession) return null;
+      return `${state.activeSession.sessionId}_g${state.activeSession.gameNumber || 0}`;
+    }
+
+    function accentVar(accent) {
+      const map = {
+        emerald: 'var(--emerald)',
+        amber: 'var(--amber)',
+        red: 'var(--red)',
+        sky: 'var(--sky)',
+        purple: 'var(--purple)',
+        cyan: 'var(--cyan)'
+      };
+      return map[accent] || 'var(--emerald)';
+    }
+
+    /* ─── LIVE TELEMETRY SNAPSHOT ─────────────────────────────────────────── */
+    function applyLiveSnapshot(json) {
+      if (!json || json.status !== 'SUCCESS') return;
+
+      const prevKey = currentGameKey();
+      const prevStatus = state.activeSession?.status;
+      state.activeSession = json.activeSession || null;
+      const nextKey = currentGameKey();
+
+      if (prevKey !== nextKey && state.activeSession?.status === 'RUNNING') {
+        state.trackedStats.clear();
+        state.lastSampleRecordedSecond = -1;
+        state.latestGameSummary = null;
+      }
+      if (!state.activeSession) {
+        state.trackedStats.clear();
+        state.visualPos.clear();
+        state.selectedPlayerId = null;
+        state.lastSampleRecordedSecond = -1;
+        state.latestGameSummary = null;
+      }
+
+      // Ha egy másik eszköz/tab zárta le a játékot és van szerveroldali összegzés, töltsük be
+      if (prevStatus === 'RUNNING' && state.activeSession?.status === 'FINISHED' && !state.latestGameSummary) {
+        fetchLatestServerSummary(false);
+      }
+
+      state.livePlayers = Array.isArray(json.data) ? json.data : [];
+
+      const activeIds = new Set();
+      const isRunning = state.activeSession && state.activeSession.status === 'RUNNING';
+      const elapsedSec = state.activeSession?.elapsedSeconds || 0;
+      const shouldRecordTickSample = isRunning && elapsedSec !== state.lastSampleRecordedSecond;
+      if (shouldRecordTickSample) state.lastSampleRecordedSecond = elapsedSec;
+
+      for (const p of state.livePlayers) {
+        activeIds.add(p.playerId);
+
+        if (p.hasLocationData && typeof p.currentX === 'number' && typeof p.currentY === 'number') {
+          const vp = state.visualPos.get(p.playerId);
+          if (!vp) {
+            state.visualPos.set(p.playerId, {
+              x: p.currentX,
+              y: p.currentY,
+              targetX: p.currentX,
+              targetY: p.currentY
+            });
+          } else {
+            vp.targetX = p.currentX;
+            vp.targetY = p.currentY;
+          }
+        }
+
+        let st = state.trackedStats.get(p.playerId);
+        if (!st) {
+          st = {
+            maxHr: 0,
+            hrSum: 0,
+            hrCount: 0,
+            maxSpeed: 0,
+            sprints: 0,
+            wasSprinting: false,
+            trail: [],
+            samples: [],
+            hasRecordedLocationData: false
+          };
+          state.trackedStats.set(p.playerId, st);
+        }
+
+        if (p.currentHeartRate > 0) {
+          st.maxHr = Math.max(st.maxHr, p.currentHeartRate);
+          if (shouldRecordTickSample) {
+            st.hrSum += p.currentHeartRate;
+            st.hrCount += 1;
+          }
+        }
+        if (p.hasLocationData) {
+          st.hasRecordedLocationData = true;
+          const spd = Number(p.currentSpeedKmh || 0);
+          st.maxSpeed = Math.max(st.maxSpeed, spd);
+          if (typeof p.currentX === 'number' && typeof p.currentY === 'number') {
+            const lastPt = st.trail[st.trail.length - 1];
+            if (!lastPt || Math.hypot(lastPt[0] - p.currentX, lastPt[1] - p.currentY) > 0.004) {
+              st.trail.push([p.currentX, p.currentY]);
+              if (st.trail.length > 100) st.trail.shift();
+            }
+          }
+          if (shouldRecordTickSample) {
+            const sprintingNow = spd >= LIVE_SPRINT_THRESHOLD_KMH;
+            if (sprintingNow && !st.wasSprinting) st.sprints += 1;
+            st.wasSprinting = sprintingNow;
+          }
+        }
+        if (shouldRecordTickSample) {
+          st.samples.push({
+            timestampSeconds: elapsedSec,
+            heartRate: p.currentHeartRate || 0,
+            speedKmh: p.hasLocationData ? (p.currentSpeedKmh || 0) : 0,
+            hasLocationData: Boolean(p.hasLocationData)
+          });
+          if (st.samples.length > 3600) st.samples.shift();
+        }
+      }
+
+      for (const id of state.visualPos.keys()) {
+        if (!activeIds.has(id)) state.visualPos.delete(id);
+      }
+
+      if (!state.selectedPlayerId && state.livePlayers.length > 0) {
+        state.selectedPlayerId = state.livePlayers[0].playerId;
+      }
+
+      renderSessionControls();
+      renderRosters();
+      renderSelectedPlayer();
+    }
+
+    async function fetchServerInfo() {
+      try {
+        const res = await fetch('/api/active-session');
+        const json = await res.json();
+        const port = json.port || window.location.port || 3000;
+        const addrs = Array.isArray(json.serverAddresses) ? json.serverAddresses : [];
+        const preferred = addrs.find((ip) => !ip.startsWith('172.')) || addrs[0];
+        state.wifiUrl = preferred ? `http://${preferred}:${port}/` : (window.location.origin + '/');
+        $('wifiUrlText').textContent = state.wifiUrl;
+        if (json.data) {
+          state.activeSession = json.data;
+          if (json.data.status === 'FINISHED') {
+            await fetchLatestServerSummary(false);
+          }
+          renderSessionControls();
+        }
+      } catch (e) {
+        $('wifiUrlText').textContent = window.location.origin + '/';
+      }
+    }
+
+    async function fetchLatestServerSummary(openImmediately = false) {
+      try {
+        const res = await fetch('/api/active-session/summary');
+        const json = await res.json();
+        if (json.status === 'SUCCESS' && json.data) {
+          state.latestGameSummary = json.data;
+          renderSessionControls();
+          if (openImmediately) {
+            openSummaryView(json.data, false);
+          }
+        }
+      } catch (e) {
+        console.warn('Összegzés lekérése sikertelen:', e);
+      }
+    }
+
+    async function pollLiveFallback() {
+      if (state.sseConnected || state.pollInFlight) return;
+      state.pollInFlight = true;
+      try {
+        const res = await fetch('/api/live-players');
+        const json = await res.json();
+        applyLiveSnapshot(json);
+      } catch (err) {
+        console.warn('Fallback poll hiba:', err);
+      } finally {
+        state.pollInFlight = false;
+      }
+    }
+
+    function connectLiveStream() {
+      if (typeof EventSource === 'undefined') {
+        $('syncBadge').textContent = '● POLLING MÓD';
+        $('syncBadge').className = 'sync-badge fallback';
+        return;
+      }
+      const es = new EventSource('/api/live-stream');
+      es.onopen = () => {
+        state.sseConnected = true;
+        $('syncBadge').textContent = '⚡ ÉLŐ SSE SZINKRON';
+        $('syncBadge').className = 'sync-badge';
+      };
+      es.onmessage = (event) => {
+        try {
+          const json = JSON.parse(event.data);
+          applyLiveSnapshot(json);
+        } catch (e) {
+          console.warn('SSE parse hiba:', e);
+        }
+      };
+      es.onerror = () => {
+        state.sseConnected = false;
+        $('syncBadge').textContent = '↻ ÚJRACSATLAKOZÁS...';
+        $('syncBadge').className = 'sync-badge fallback';
+      };
+    }
+
+    function renderSessionControls() {
+      const s = state.activeSession;
+      const pill = $('statusPill');
+      const pillText = $('statusPillText');
+      const gameKey = currentGameKey();
+      const alreadySaved = Boolean(gameKey && state.lastSavedGameKey === gameKey);
+      const showSummaryBtn = Boolean(s && s.status === 'FINISHED' && state.latestGameSummary);
+      $('btnOpenSummary').classList.toggle('hidden', !showSummaryBtn);
+
+      if (!s) {
+        pill.className = 'pill idle';
+        pillText.textContent = 'NINCS AKTÍV SESSION';
+        $('sessionCodeVal').textContent = '----';
+        $('timerVal').textContent = '00:00';
+        $('btnOpenSession').disabled = false;
+        $('btnOpenSession').textContent = 'Session indítása';
+        $('btnCloseSession').disabled = true;
+        $('btnStartGame').disabled = true;
+        $('btnStartGame').textContent = '▶ Játék indítása';
+        $('btnPauseGame').disabled = true;
+        $('btnEndGame').disabled = true;
+        $('btnSaveGame').disabled = true;
+        $('btnSaveGame').textContent = '💾 Játék mentése (DB)';
+        $('btnCalibratePitch').disabled = true;
+      } else {
+        $('sessionCodeVal').textContent = s.code;
+        $('timerVal').textContent = formatTime(s.elapsedSeconds);
+        $('btnOpenSession').disabled = false;
+        $('btnOpenSession').textContent = 'Új Session nyitása';
+        $('btnCloseSession').disabled = false;
+        $('btnCalibratePitch').disabled = false;
+
+        if (s.status === 'LOBBY') {
+          pill.className = 'pill lobby';
+          pillText.textContent = `SESSION NYITVA (JÁTÉK VÁRAKOZIK) • ${s.title}`;
+          $('btnStartGame').disabled = false;
+          $('btnStartGame').textContent = '▶ Játék indítása';
+          $('btnPauseGame').disabled = true;
+          $('btnEndGame').disabled = true;
+          $('btnSaveGame').disabled = true;
+          $('btnSaveGame').textContent = '💾 Játék mentése (DB)';
+        } else if (s.status === 'RUNNING') {
+          pill.className = 'pill running';
+          pillText.textContent = `JÁTÉK FUT (#${s.gameNumber || 1}) • ${s.title}`;
+          $('btnStartGame').disabled = true;
+          $('btnStartGame').textContent = '▶ Játék fut';
+          $('btnPauseGame').disabled = false;
+          $('btnEndGame').disabled = false;
+          $('btnSaveGame').disabled = true;
+          $('btnSaveGame').textContent = '💾 Mentés (játék vége után)';
+        } else if (s.status === 'PAUSED') {
+          pill.className = 'pill paused';
+          pillText.textContent = `JÁTÉK SZÜNETEL (#${s.gameNumber || 1}) • ${s.title}`;
+          $('btnStartGame').disabled = false;
+          $('btnStartGame').textContent = '▶ Folytatás';
+          $('btnPauseGame').disabled = true;
+          $('btnEndGame').disabled = false;
+          $('btnSaveGame').disabled = true;
+          $('btnSaveGame').textContent = '💾 Mentés (játék vége után)';
+        } else if (s.status === 'FINISHED') {
+          pill.className = 'pill finished';
+          pillText.textContent = `JÁTÉK VÉGE (#${s.gameNumber || 1}) • SESSION NYITVA`;
+          $('btnStartGame').disabled = false;
+          $('btnStartGame').textContent = '▶ Új játék indítása';
+          $('btnPauseGame').disabled = true;
+          $('btnEndGame').disabled = true;
+          $('btnSaveGame').disabled = alreadySaved;
+          $('btnSaveGame').textContent = alreadySaved ? '✓ Elmentve az adatbázisba' : '💾 Játék mentése (DB)';
+        }
+      }
+
+      if (state.viewedSummary && !state.viewedSummaryIsHistory) {
+        $('btnSumSave').disabled = alreadySaved;
+        $('btnSumSave').textContent = alreadySaved ? '✓ Elmentve az adatbázisba' : '💾 Játék mentése (DB)';
+      }
+      $('onlineCountLabel').textContent = `${state.livePlayers.length} játékos online`;
+    }
+
+    function renderTeamRoster(teamKey, containerId, countId) {
+      const container = $(containerId);
+      const playersByNum = new Map();
+      for (const p of state.livePlayers) {
+        if (p.team === teamKey) playersByNum.set(p.jerseyNumber, p);
+      }
+      $(countId).textContent = `${playersByNum.size}/5 online`;
+
+      const badgeClass = teamKey === 'WHITE' ? 'white' : 'black';
+      let html = '';
+      for (let num = 1; num <= 5; num++) {
+        const p = playersByNum.get(num);
+        const roleName = num === 1 ? 'Kapus' : 'Játékos';
+        if (p) {
+          const selected = p.playerId === state.selectedPlayerId ? 'selected' : '';
+          const hrText = p.currentHeartRate ? `${p.currentHeartRate} bpm` : '-- bpm';
+          const spdText = p.hasLocationData ? `${Number(p.currentSpeedKmh || 0).toFixed(1)} km/h` : '-- km/h';
+          const accBadge = p.accuracyMeters ? ` ±${Math.round(p.accuracyMeters)}m` : '';
+          const gpsTag = p.hasLocationData
+            ? `<span class="gps-tag ok">GPS OK${accBadge}</span>`
+            : '<span class="gps-tag wait">GPS vár</span>';
+          html += `
+            <div class="player-row ${selected}" data-player-id="${escapeHtml(p.playerId)}">
+              <div class="player-left">
+                <span class="jersey-badge ${badgeClass}">${num}</span>
+                <span>${roleName}</span>
+              </div>
+              <div class="player-stats">
+                <span style="color:#ff8a80;font-weight:800">${hrText}</span>
+                <span>${spdText}</span>
+                ${gpsTag}
+              </div>
+            </div>
+          `;
+        } else {
+          html += `
+            <div class="player-row offline">
+              <div class="player-left">
+                <span class="jersey-badge ${badgeClass}">${num}</span>
+                <span>${roleName}</span>
+              </div>
+              <div class="player-stats">Szabad hely</div>
+            </div>
+          `;
+        }
+      }
+      container.innerHTML = html;
+
+      container.querySelectorAll('.player-row[data-player-id]').forEach((row) => {
+        row.addEventListener('click', () => {
+          state.selectedPlayerId = row.getAttribute('data-player-id');
+          renderRosters();
+          renderSelectedPlayer();
+        });
+      });
+    }
+
+    function renderRosters() {
+      renderTeamRoster('WHITE', 'whiteRoster', 'whiteCount');
+      renderTeamRoster('BLACK', 'blackRoster', 'blackCount');
+    }
+
+    function renderSelectedPlayer() {
+      const p = state.livePlayers.find((x) => x.playerId === state.selectedPlayerId);
+      if (!p) {
+        $('selectedPlayerTitle').textContent = 'KIVÁLASZTOTT JÁTÉKOS: Nincs kiválasztva';
+        $('selectedPlayerCoords').textContent = '';
+        $('mHeartRate').textContent = '-- bpm';
+        $('mSpeed').textContent = '-- km/h';
+        $('mDistance').textContent = '-- m';
+        $('mSprints').textContent = '--';
+        return;
+      }
+      const st = state.trackedStats.get(p.playerId);
+      const teamLabel = p.team === 'WHITE' ? 'FEHÉR' : 'FEKETE';
+      $('selectedPlayerTitle').textContent = `${p.playerName} • ${teamLabel} (${p.role})`;
+      const acc = typeof p.accuracyMeters === 'number' ? ` (±${Math.round(p.accuracyMeters)}m)` : '';
+      $('selectedPlayerCoords').textContent = p.hasLocationData && typeof p.latitude === 'number'
+        ? `GPS: ${p.latitude.toFixed(6)}, ${p.longitude.toFixed(6)}${acc} | X:${(p.currentX || 0).toFixed(2)} Y:${(p.currentY || 0).toFixed(2)}`
+        : 'Várakozás GPS jelre...';
+      $('mHeartRate').textContent = p.currentHeartRate ? `${p.currentHeartRate} bpm` : '-- bpm';
+      $('mSpeed').textContent = p.hasLocationData ? `${Number(p.currentSpeedKmh || 0).toFixed(1)} km/h` : '-- km/h';
+      $('mDistance').textContent = p.hasLocationData ? `${Math.round(p.distanceMeters || 0)} m` : '-- m';
+      $('mSprints').textContent = st && st.hasRecordedLocationData
+        ? `${st.maxSpeed.toFixed(1)} km/h • ${st.sprints} sp.`
+        : '--';
+    }
+
+    /* ─── SHARED 40×20m 5v5 PITCH DRAWING ─────────────────────────────────── */
+    function drawTurfBase(targetCtx, w, h, pad) {
+      targetCtx.clearRect(0, 0, w, h);
+      const stripes = 10;
+      const sw = w / stripes;
+      for (let i = 0; i < stripes; i++) {
+        targetCtx.fillStyle = i % 2 === 0 ? '#0b2417' : '#0e2c1d';
+        targetCtx.fillRect(i * sw, 0, sw, h);
+      }
+
+      const centerGlow = targetCtx.createRadialGradient(w / 2, h / 2, 10, w / 2, h / 2, w * 0.42);
+      centerGlow.addColorStop(0, 'rgba(0, 230, 118, 0.08)');
+      centerGlow.addColorStop(1, 'rgba(0, 230, 118, 0)');
+      targetCtx.fillStyle = centerGlow;
+      targetCtx.fillRect(0, 0, w, h);
+
+      targetCtx.strokeStyle = 'rgba(248, 250, 252, 0.65)';
+      targetCtx.lineWidth = 2.2;
+      targetCtx.strokeRect(pad, pad, w - pad * 2, h - pad * 2);
+
+      targetCtx.beginPath();
+      targetCtx.moveTo(w / 2, pad);
+      targetCtx.lineTo(w / 2, h - pad);
+      targetCtx.stroke();
+
+      targetCtx.beginPath();
+      targetCtx.arc(w / 2, h / 2, h * 0.16, 0, Math.PI * 2);
+      targetCtx.stroke();
+
+      targetCtx.beginPath();
+      targetCtx.arc(w / 2, h / 2, 4, 0, Math.PI * 2);
+      targetCtx.fillStyle = 'rgba(0, 230, 118, 0.85)';
+      targetCtx.fill();
+
+      const boxW = (w - pad * 2) * 0.15;
+      const boxH = (h - pad * 2) * 0.5;
+      targetCtx.strokeRect(pad, (h - boxH) / 2, boxW, boxH);
+      targetCtx.strokeRect(w - pad - boxW, (h - boxH) / 2, boxW, boxH);
+    }
+
+    let lastFrameTimeMs = performance.now();
+    function renderPitchLoop(nowMs) {
+      const dt = Math.min(0.1, Math.max(0.001, (nowMs - lastFrameTimeMs) / 1000));
+      lastFrameTimeMs = nowMs;
+
+      const smoothFactor = 1 - Math.exp(-9 * dt);
+      for (const vp of state.visualPos.values()) {
+        vp.x += (vp.targetX - vp.x) * smoothFactor;
+        vp.y += (vp.targetY - vp.y) * smoothFactor;
+      }
+
+      if (!state.viewedSummary) {
+        drawPitch();
+      }
+      requestAnimationFrame(renderPitchLoop);
+    }
+
+    function drawPitch() {
+      const w = canvas.width;
+      const h = canvas.height;
+      const pad = 22;
+      drawTurfBase(ctx, w, h, pad);
+
+      if (state.selectedPlayerId) {
+        const st = state.trackedStats.get(state.selectedPlayerId);
+        if (st && st.trail.length > 0) {
+          for (const [rx, ry] of st.trail) {
+            const px = pad + rx * (w - pad * 2);
+            const py = pad + ry * (h - pad * 2);
+            const grad = ctx.createRadialGradient(px, py, 2, px, py, 24);
+            grad.addColorStop(0, 'rgba(0, 230, 118, 0.32)');
+            grad.addColorStop(0.55, 'rgba(56, 189, 248, 0.12)');
+            grad.addColorStop(1, 'rgba(0, 230, 118, 0)');
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.arc(px, py, 24, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      }
+
+      for (const p of state.livePlayers) {
+        const vp = state.visualPos.get(p.playerId);
+        if (!p.hasLocationData || !vp) continue;
+        const px = pad + vp.x * (w - pad * 2);
+        const py = pad + vp.y * (h - pad * 2);
+        const isWhite = p.team === 'WHITE';
+        const isSelected = p.playerId === state.selectedPlayerId;
+
+        if (isSelected) {
+          ctx.beginPath();
+          ctx.arc(px, py, 26, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(0, 230, 118, 0.22)';
+          ctx.fill();
+          ctx.strokeStyle = '#00e676';
+          ctx.lineWidth = 2.5;
+          ctx.stroke();
+        }
+
+        ctx.beginPath();
+        ctx.arc(px, py, 18, 0, Math.PI * 2);
+        ctx.fillStyle = isWhite ? '#f8fafc' : '#090d12';
+        ctx.fill();
+        ctx.strokeStyle = isSelected ? '#00e676' : (isWhite ? '#cbd5e1' : '#94a3b8');
+        ctx.lineWidth = 3;
+        ctx.stroke();
+
+        ctx.fillStyle = isWhite ? '#0f172a' : '#f8fafc';
+        ctx.font = 'bold 14px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(String(p.jerseyNumber), px, py);
+
+        ctx.fillStyle = 'rgba(6, 12, 20, 0.85)';
+        ctx.fillRect(px - 34, py + 21, 68, 17);
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = 'bold 10px sans-serif';
+        ctx.fillText(`${p.currentHeartRate || '--'} bpm`, px, py + 30);
+      }
+    }
+
+    canvas.addEventListener('click', (ev) => {
+      const rect = canvas.getBoundingClientRect();
+      const cx = ((ev.clientX - rect.left) / rect.width) * canvas.width;
+      const cy = ((ev.clientY - rect.top) / rect.height) * canvas.height;
+      const pad = 22;
+      for (const p of state.livePlayers) {
+        const vp = state.visualPos.get(p.playerId);
+        if (!p.hasLocationData || !vp) continue;
+        const px = pad + vp.x * (canvas.width - pad * 2);
+        const py = pad + vp.y * (canvas.height - pad * 2);
+        if (Math.hypot(cx - px, cy - py) <= 24) {
+          state.selectedPlayerId = p.playerId;
+          renderRosters();
+          renderSelectedPlayer();
+          break;
+        }
+      }
+    });
+
+    /* ═══════════════════════════════════════════════════════════════════════
+       POST-GAME SUMMARY RENDERING ENGINE
+       ═══════════════════════════════════════════════════════════════════════ */
+    function openSummaryView(summary, isHistory = false) {
+      if (!summary) return;
+      state.viewedSummary = summary;
+      state.viewedSummaryIsHistory = isHistory;
+      state.summarySortKey = 'performanceScore';
+      state.summarySortDir = 'desc';
+      state.summarySelectedPlayerId = summary.players?.[0]?.id || null;
+
+      $('liveDashboardView').classList.add('hidden');
+      $('summaryView').classList.remove('hidden');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+
+      renderSummaryView();
+    }
+
+    function closeSummaryView() {
+      state.viewedSummary = null;
+      state.viewedSummaryIsHistory = false;
+      $('summaryView').classList.add('hidden');
+      $('liveDashboardView').classList.remove('hidden');
+      renderSessionControls();
+    }
+
+    function renderSummaryView() {
+      const sum = state.viewedSummary;
+      if (!sum) return;
+
+      const isHistory = state.viewedSummaryIsHistory;
+      const gameKey = currentGameKey();
+      const alreadySaved = Boolean(!isHistory && gameKey && state.lastSavedGameKey === gameKey);
+
+      $('sumKicker').textContent = isHistory
+        ? `MENTETT JÁTÉK • ${sum.dateFormatted || ''}`
+        : 'JÁTÉK VÉGE • TELJESÍTMÉNY ÖSSZESÍTÉS';
+      $('sumTitle').textContent = sum.title || '5v5 Edzés';
+      $('sumMetaLine').textContent =
+        `40×20m 5v5 Kispálya • Időtartam: ${formatTime(sum.durationSeconds)} • ${sum.totals.participantCount} résztvevő (Fehér ${sum.totals.whiteCount} vs. Fekete ${sum.totals.blackCount})`;
+
+      $('btnSumSave').classList.toggle('hidden', isHistory);
+      $('btnSumSave').disabled = alreadySaved;
+      $('btnSumSave').textContent = alreadySaved ? '✓ Elmentve az adatbázisba' : '💾 Játék mentése (DB)';
+      $('btnSumCloseSession').classList.toggle('hidden', isHistory || !state.activeSession);
+      $('btnSumBack').textContent = isHistory ? '↩ Vissza a Dashboardra' : '↩ Vissza a Sessionbe (új játék)';
+      $('sumSprintRuleHint').textContent = `Sprint küszöb: ≥ ${Number(sum.sprintThresholdKmh || 14).toFixed(0)} km/h (40×20m 5v5 kispálya)`;
+
+      // 1. TOP 5 KPI CARDS
+      const t = sum.totals;
+      $('sumKpiGrid').innerHTML = `
+        <div class="kpi-card">
+          <div class="metric-label">⏱ JÁTÉKIDŐ</div>
+          <div class="metric-value" style="color:var(--sky)">${formatTime(sum.durationSeconds)}</div>
+          <div class="metric-sub">${t.participantCount} résztvevő</div>
+        </div>
+        <div class="kpi-card">
+          <div class="metric-label">🏃 ÖSSZES MEGTETT TÁV</div>
+          <div class="metric-value" style="color:var(--emerald)">${formatDist(t.totalDistanceMeters)}</div>
+          <div class="metric-sub">${(t.totalDistanceMeters / FIXED_PITCH.lengthMeters).toFixed(1)} pályahossz</div>
+        </div>
+        <div class="kpi-card">
+          <div class="metric-label">⚡ ÖSSZES SPRINT</div>
+          <div class="metric-value" style="color:var(--amber)">${t.totalSprints} db</div>
+          <div class="metric-sub">Max: ${t.longestSprintMeters > 0 ? t.longestSprintMeters.toFixed(1) + ' m' : '0 m'}</div>
+        </div>
+        <div class="kpi-card">
+          <div class="metric-label">🚀 CSÚCSSEBESSÉG</div>
+          <div class="metric-value" style="color:var(--purple)">${t.topSpeedKmh > 0 ? t.topSpeedKmh.toFixed(1) + ' km/h' : '--'}</div>
+          <div class="metric-sub">${escapeHtml(t.topSpeedPlayerName || 'Nincs adat')}</div>
+        </div>
+        <div class="kpi-card">
+          <div class="metric-label">❤️ LEGMAGASABB PULZUS</div>
+          <div class="metric-value" style="color:var(--red)">${t.maxHeartRate > 0 ? t.maxHeartRate + ' bpm' : '--'}</div>
+          <div class="metric-sub">${escapeHtml(t.maxHeartRatePlayerName || (t.avgHeartRate ? 'Átl: ' + t.avgHeartRate + ' bpm' : 'Nincs adat'))}</div>
+        </div>
+      `;
+
+      // 2. 6 HERO AWARDS
+      $('sumAwardsGrid').innerHTML = (sum.awards || []).map((a) => {
+        const badgeHtml = a.jerseyNumber
+          ? `<span class="jersey-badge ${a.team === 'WHITE' ? 'white' : 'black'}" style="width:22px;height:22px;font-size:11px;">${a.jerseyNumber}</span>`
+          : '';
+        return `
+          <div class="award-card ${a.playerId ? 'clickable' : ''}"
+               style="--accent-color:${accentVar(a.accent)};"
+               ${a.playerId ? `data-award-player="${escapeHtml(a.playerId)}"` : ''}>
+            <div class="award-head">
+              <div>
+                <div class="award-kicker">${escapeHtml(a.subtitle)}</div>
+                <div class="award-title">${escapeHtml(a.title)}</div>
+              </div>
+              <div class="award-icon">${a.icon}</div>
+            </div>
+            <div class="award-value">${escapeHtml(a.valueText)}</div>
+            <div class="award-player">${badgeHtml}<span>${escapeHtml(a.playerName)}</span></div>
+            <div class="award-detail">${escapeHtml(a.detailText)}</div>
+          </div>
+        `;
+      }).join('');
+
+      $('sumAwardsGrid').querySelectorAll('[data-award-player]').forEach((card) => {
+        card.addEventListener('click', () => {
+          const pid = card.getAttribute('data-award-player');
+          if (pid) {
+            state.summarySelectedPlayerId = pid;
+            renderSummaryTable();
+            renderSummaryIndividual();
+            $('sumIndividualPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }
+        });
+      });
+
+      // 3. INSIGHTS (ÉRDEKESSÉGEK)
+      $('sumInsightsGrid').innerHTML = (sum.insights || []).map((ins) => `
+        <div class="insight-card">
+          <div class="insight-icon">${ins.icon}</div>
+          <div>
+            <div class="insight-cat">${escapeHtml(ins.category)}</div>
+            <div class="insight-title">${escapeHtml(ins.title)}</div>
+            <div class="insight-detail">${escapeHtml(ins.detail)}</div>
+          </div>
+        </div>
+      `).join('');
+
+      // 4. WHITE vs BLACK TEAM COMPARISON
+      renderTeamComparison(sum.teamComparison);
+
+      // 5. SORTABLE PLAYERS TABLE
+      renderSummaryTable();
+
+      // 6. INDIVIDUAL DEEP DIVE
+      renderSummaryIndividual();
+    }
+
+    function renderTeamComparison(tc) {
+      const w = tc?.white || { playerCount: 0 };
+      const b = tc?.black || { playerCount: 0 };
+      $('sumTeamSplitLabel').textContent = `Fehér (${w.playerCount} fő) vs. Fekete (${b.playerCount} fő)`;
+
+      if (w.playerCount === 0 && b.playerCount === 0) {
+        $('sumTeamCompareBody').innerHTML = '<div style="color:var(--text-muted);font-size:13px;">Nincs csapatadat.</div>';
+        return;
+      }
+
+      const rows = [
+        { label: 'ÖSSZES MEGTETT TÁV', wVal: w.totalDistanceMeters || 0, bVal: b.totalDistanceMeters || 0, fmt: (v) => formatDist(v) },
+        { label: 'CSÚCSSEBESSÉG', wVal: w.maxSpeedKmh || 0, bVal: b.maxSpeedKmh || 0, fmt: (v) => v > 0 ? `${v.toFixed(1)} km/h` : '--' },
+        { label: 'LEGHOSSZABB SPRINT', wVal: w.longestSprintMeters || 0, bVal: b.longestSprintMeters || 0, fmt: (v) => v > 0 ? `${v.toFixed(1)} m` : '0 m' },
+        { label: 'SPRINTEK SZÁMA', wVal: w.totalSprints || 0, bVal: b.totalSprints || 0, fmt: (v) => `${v} db` },
+        { label: 'LEGMAGASABB PULZUS', wVal: w.maxHeartRate || 0, bVal: b.maxHeartRate || 0, fmt: (v) => v > 0 ? `${v} bpm` : '--' },
+        { label: 'ÁTLAGPULZUS', wVal: w.avgHeartRate || 0, bVal: b.avgHeartRate || 0, fmt: (v) => v > 0 ? `${v} bpm` : '--' },
+        { label: 'ÁTLAGOS TELJESÍTMÉNY', wVal: w.avgPerformanceScore || 0, bVal: b.avgPerformanceScore || 0, fmt: (v) => `${v} / 100` }
+      ];
+
+      $('sumTeamCompareBody').innerHTML = `
+        <div class="team-vs-header">
+          <span><span class="team-dot white"></span>FEHÉR CSAPAT (${w.playerCount} fő)</span>
+          <span>FEKETE CSAPAT (${b.playerCount} fő)<span class="team-dot black" style="margin:0 0 0 8px;"></span></span>
+        </div>
+        <div class="team-compare-rows">
+          ${rows.map((r) => {
+            const maxVal = Math.max(r.wVal, r.bVal, 1);
+            const wPct = Math.round((r.wVal / maxVal) * 100);
+            const bPct = Math.round((r.bVal / maxVal) * 100);
+            return `
+              <div class="compare-row">
+                <div class="compare-row-top">
+                  <span class="compare-val-white">${r.fmt(r.wVal)}</span>
+                  <span class="compare-label">${r.label}</span>
+                  <span class="compare-val-black">${r.fmt(r.bVal)}</span>
+                </div>
+                <div class="compare-bar-track">
+                  <div class="compare-half left"><div class="compare-fill-white" style="width:${wPct}%"></div></div>
+                  <div class="compare-half right"><div class="compare-fill-black" style="width:${bPct}%"></div></div>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    function renderSummaryTable() {
+      const sum = state.viewedSummary;
+      if (!sum) return;
+      const players = [...(sum.players || [])];
+      const key = state.summarySortKey;
+      const dir = state.summarySortDir === 'asc' ? 1 : -1;
+
+      players.sort((a, b) => {
+        if (key === 'name') return dir * String(a.name).localeCompare(String(b.name), 'hu');
+        return dir * ((Number(a[key]) || 0) - (Number(b[key]) || 0));
+      });
+
+      // Update header sort indicators
+      $('sumTableHead').querySelectorAll('th').forEach((th) => {
+        const k = th.getAttribute('data-sort');
+        const base = th.textContent.replace(/ [▲▼]$/, '');
+        if (k === key) {
+          th.classList.add('sorted');
+          th.textContent = `${base} ${dir === 1 ? '▲' : '▼'}`;
+        } else {
+          th.classList.remove('sorted');
+          th.textContent = base;
+        }
+      });
+
+      if (players.length === 0) {
+        $('sumTableBody').innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--text-muted);padding:20px;">Nem vett részt játékos a meccsben.</td></tr>';
+        return;
+      }
+
+      $('sumTableBody').innerHTML = players.map((p) => {
+        const isSel = p.id === state.summarySelectedPlayerId;
+        const badgeCls = p.team === 'WHITE' ? 'white' : 'black';
+        const scoreCls = p.performanceScore >= 70 ? 'score-high' : (p.performanceScore >= 40 ? 'score-mid' : 'score-low');
+        const roleHu = p.role === 'GK' ? 'Kapus' : 'Játékos';
+        return `
+          <tr class="${isSel ? 'selected' : ''}" data-sum-player="${escapeHtml(p.id)}">
+            <td>
+              <div style="display:flex;align-items:center;gap:10px;">
+                <span class="jersey-badge ${badgeCls}">${p.jerseyNumber}</span>
+                <div>
+                  <div style="font-weight:800;color:var(--text)">${escapeHtml(p.name)}</div>
+                  <span class="sub-cell">${p.team === 'WHITE' ? 'Fehér' : 'Fekete'} • ${roleHu}</span>
+                </div>
+              </div>
+            </td>
+            <td>
+              <strong style="color:var(--emerald)">${formatDist(p.distanceMeters)}</strong>
+              <span class="sub-cell">${Number(p.metersPerMinute || 0).toFixed(0)} m/perc</span>
+            </td>
+            <td>
+              <strong style="color:var(--amber)">${p.maxSpeedKmh > 0 ? p.maxSpeedKmh.toFixed(1) + ' km/h' : '--'}</strong>
+              <span class="sub-cell">Átl. mozgás: ${Number(p.avgMovingSpeedKmh || 0).toFixed(1)} km/h</span>
+            </td>
+            <td>
+              <strong style="color:var(--sky)">${p.longestSprintMeters > 0 ? p.longestSprintMeters.toFixed(1) + ' m' : '0 m'}</strong>
+              <span class="sub-cell">${p.longestSprintDurationSec > 0 ? `${p.longestSprintDurationSec.toFixed(1)} mp • ${Number(p.longestSprintPeakSpeedKmh || 0).toFixed(1)} km/h` : 'Nem volt sprint'}</span>
+            </td>
+            <td>
+              <strong style="color:var(--purple)">${p.sprintCount || 0} db</strong>
+              <span class="sub-cell">${Math.round(p.totalSprintDistanceMeters || 0)} m sprinttáv</span>
+            </td>
+            <td>
+              <strong style="color:var(--red)">${p.maxHeartRate > 0 ? p.maxHeartRate + ' bpm' : '--'}</strong>
+              <span class="sub-cell">Átl: ${p.avgHeartRate || '--'} bpm • Z4–Z5: ${Math.round(p.highHrPercent || 0)}%</span>
+            </td>
+            <td>
+              <strong>${p.activeMotionPercent || 0}%</strong>
+              <span class="sub-cell">HIR: ${Math.round(p.highIntensityDistanceMeters || 0)} m</span>
+            </td>
+            <td>
+              <span class="score-pill ${scoreCls}">${p.performanceScore || 0}</span>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      $('sumTableBody').querySelectorAll('tr[data-sum-player]').forEach((tr) => {
+        tr.addEventListener('click', () => {
+          state.summarySelectedPlayerId = tr.getAttribute('data-sum-player');
+          renderSummaryTable();
+          renderSummaryIndividual();
+        });
+      });
+    }
+
+    function renderSummaryIndividual() {
+      const sum = state.viewedSummary;
+      const players = sum?.players || [];
+      if (players.length === 0) {
+        $('sumIndividualPanel').classList.add('hidden');
+        return;
+      }
+      $('sumIndividualPanel').classList.remove('hidden');
+
+      const p = players.find((x) => x.id === state.summarySelectedPlayerId) || players[0];
+      state.summarySelectedPlayerId = p.id;
+
+      $('sumIndivTitle').textContent = `👤 EGYÉNI ELEMZÉS • ${p.name}`;
+      $('sumIndivSub').textContent = `${p.team === 'WHITE' ? 'Fehér csapat' : 'Fekete csapat'} • ${p.role === 'GK' ? 'Kapus' : 'Mezőnyjátékos'} • Teljesítmény: ${p.performanceScore || 0}/100`;
+
+      // Player quick chips
+      $('sumPlayerChips').innerHTML = players.map((pl) => `
+        <button type="button" class="player-chip ${pl.id === p.id ? 'active' : ''}" data-chip-player="${escapeHtml(pl.id)}">
+          <span class="jersey-badge ${pl.team === 'WHITE' ? 'white' : 'black'}" style="width:20px;height:20px;font-size:10px;">${pl.jerseyNumber}</span>
+          <span>${escapeHtml(pl.name)}</span>
+        </button>
+      `).join('');
+      $('sumPlayerChips').querySelectorAll('[data-chip-player]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.summarySelectedPlayerId = btn.getAttribute('data-chip-player');
+          renderSummaryTable();
+          renderSummaryIndividual();
+        });
+      });
+
+      // 6 Individual KPI Tiles
+      $('sumIndivKpis').innerHTML = `
+        <div class="metric-tile">
+          <div class="metric-label">MEGTETT TÁV</div>
+          <div class="metric-value" style="color:var(--emerald)">${formatDist(p.distanceMeters)}</div>
+          <div class="metric-sub">${Number(p.metersPerMinute || 0).toFixed(0)} m/perc</div>
+        </div>
+        <div class="metric-tile">
+          <div class="metric-label">CSÚCSSEBESSÉG</div>
+          <div class="metric-value" style="color:var(--amber)">${p.maxSpeedKmh > 0 ? p.maxSpeedKmh.toFixed(1) + ' km/h' : '--'}</div>
+          <div class="metric-sub">Mozgás átl.: ${Number(p.avgMovingSpeedKmh || 0).toFixed(1)} km/h</div>
+        </div>
+        <div class="metric-tile">
+          <div class="metric-label">LEGHOSSZABB SPRINT</div>
+          <div class="metric-value" style="color:var(--sky)">${p.longestSprintMeters > 0 ? p.longestSprintMeters.toFixed(1) + ' m' : '0 m'}</div>
+          <div class="metric-sub">${p.longestSprintDurationSec > 0 ? p.longestSprintDurationSec.toFixed(1) + ' mp (' + formatTime(p.longestSprintAtSec) + ')' : 'Nincs sprint'}</div>
+        </div>
+        <div class="metric-tile">
+          <div class="metric-label">SPRINTEK ÖSSZ.</div>
+          <div class="metric-value" style="color:var(--purple)">${p.sprintCount || 0} db</div>
+          <div class="metric-sub">${Math.round(p.totalSprintDistanceMeters || 0)} m sprinttáv</div>
+        </div>
+        <div class="metric-tile">
+          <div class="metric-label">MAX / ÁTL. PULZUS</div>
+          <div class="metric-value" style="color:var(--red)">${p.maxHeartRate || '--'} / ${p.avgHeartRate || '--'}</div>
+          <div class="metric-sub">Min: ${p.minHeartRate || '--'} bpm • Z4–Z5: ${Math.round(p.highHrPercent || 0)}%</div>
+        </div>
+        <div class="metric-tile">
+          <div class="metric-label">AKTÍV IDŐ &amp; PONT</div>
+          <div class="metric-value" style="color:var(--cyan)">${p.activeMotionPercent || 0}%</div>
+          <div class="metric-sub">Pontszám: ${p.performanceScore || 0} / 100</div>
+        </div>
+      `;
+
+      // 5-Zone HR stacked bar
+      const z = p.zoneDistribution || { z1Percent: 0, z2Percent: 0, z3Percent: 0, z4Percent: 0, z5Percent: 0 };
+      const zones = [
+        { label: 'Z1 (<120)', val: z.z1Percent || 0, color: '#22d3ee' },
+        { label: 'Z2 (120–139)', val: z.z2Percent || 0, color: '#00e676' },
+        { label: 'Z3 (140–159)', val: z.z3Percent || 0, color: '#ffb300' },
+        { label: 'Z4 (160–179)', val: z.z4Percent || 0, color: '#ff9800' },
+        { label: 'Z5 (180+)', val: z.z5Percent || 0, color: '#ff5252' }
+      ];
+      $('sumHrZoneBar').innerHTML = zones.some((x) => x.val > 0)
+        ? zones.filter((x) => x.val > 0).map((x) => `<div style="width:${x.val}%;background:${x.color};height:100%;" title="${x.label}: ${x.val}%"></div>`).join('')
+        : '<div style="width:100%;display:flex;align-items:center;justify-content:center;font-size:10px;color:var(--text-muted);">Nincs pulzuszóna adat</div>';
+
+      $('sumHrZoneLegend').innerHTML = zones.map((x) => `
+        <span><span class="hr-dot" style="background:${x.color}"></span>${x.label}: ${Math.round(x.val)}%</span>
+      `).join('');
+
+      // Draw Timeline Chart & Pitch Sprint Vector Map
+      drawSummaryTimeline(p, sum.durationSeconds || 1, sum.sprintThresholdKmh || 14);
+      drawSummaryPitch(p);
+
+      // Individual sprints list
+      const sprints = Array.isArray(p.sprints) ? p.sprints : [];
+      if (sprints.length > 0) {
+        $('sumPlayerSprintsWrap').classList.remove('hidden');
+        const maxDist = Math.max(...sprints.map((s) => s.distanceMeters || 0));
+        $('sumPlayerSprintsList').innerHTML = sprints.map((sp, idx) => {
+          const isLongest = sp.distanceMeters === maxDist && maxDist > 0;
+          return `
+            <span class="sprint-pill ${isLongest ? 'longest' : ''}">
+              ${isLongest ? '🏆 ' : '⚡ '}#${idx + 1} (${formatTime(sp.startSec)}): ${Number(sp.distanceMeters).toFixed(1)} m • ${Number(sp.durationSec).toFixed(1)} mp • ${Number(sp.peakSpeedKmh).toFixed(1)} km/h
+            </span>
+          `;
+        }).join('');
+      } else {
+        $('sumPlayerSprintsWrap').classList.add('hidden');
+      }
+    }
+
+    function drawSummaryTimeline(player, totalDurationSec, sprintThresholdKmh) {
+      const c = $('summaryTimelineCanvas');
+      const g = c.getContext('2d');
+      const w = c.width;
+      const h = c.height;
+      g.clearRect(0, 0, w, h);
+
+      const padL = 46;
+      const padR = 44;
+      const padT = 20;
+      const padB = 30;
+      const gw = w - padL - padR;
+      const gh = h - padT - padB;
+
+      const samples = Array.isArray(player.timeSamples) ? player.timeSamples : [];
+      const maxTime = Math.max(1, totalDurationSec, samples.length ? samples[samples.length - 1].timestampSeconds : 1);
+      const maxSpdAxis = Math.max(24, Math.ceil((player.maxSpeedKmh || 20) / 4) * 4);
+
+      // Horizontal HR gridlines
+      [100, 140, 180].forEach((hr) => {
+        const y = padT + gh * (1 - (hr - 70) / 140);
+        g.strokeStyle = 'rgba(148, 163, 184, 0.14)';
+        g.lineWidth = 1;
+        g.beginPath();
+        g.moveTo(padL, y);
+        g.lineTo(padL + gw, y);
+        g.stroke();
+
+        g.fillStyle = '#ff8a80';
+        g.font = 'bold 11px sans-serif';
+        g.textAlign = 'right';
+        g.fillText(`${hr}`, padL - 8, y + 4);
+      });
+
+      // Right axis labels for speed
+      [0, Math.round(maxSpdAxis / 2), maxSpdAxis].forEach((spd) => {
+        const y = padT + gh * (1 - spd / maxSpdAxis);
+        g.fillStyle = '#00e676';
+        g.font = 'bold 11px sans-serif';
+        g.textAlign = 'left';
+        g.fillText(`${spd}`, padL + gw + 8, y + 4);
+      });
+
+      // Dashed sprint threshold line (14 km/h)
+      const sprintY = padT + gh * (1 - sprintThresholdKmh / maxSpdAxis);
+      g.save();
+      g.setLineDash([6, 5]);
+      g.strokeStyle = 'rgba(255, 179, 0, 0.55)';
+      g.lineWidth = 1.5;
+      g.beginPath();
+      g.moveTo(padL, sprintY);
+      g.lineTo(padL + gw, sprintY);
+      g.stroke();
+      g.restore();
+
+      const locSamples = samples.filter((s) => s.hasLocationData);
+      const hrSamples = samples.filter((s) => s.heartRate > 0);
+
+      if (locSamples.length === 0 && hrSamples.length === 0) {
+        g.fillStyle = '#64748b';
+        g.font = 'bold 14px sans-serif';
+        g.textAlign = 'center';
+        g.fillText('Ehhez a játékoshoz nincs idősoros minta rögzítve', w / 2, h / 2);
+        return;
+      }
+
+      // Speed filled area
+      if (locSamples.length > 0) {
+        const grad = g.createLinearGradient(0, padT, 0, padT + gh);
+        grad.addColorStop(0, 'rgba(0, 230, 118, 0.42)');
+        grad.addColorStop(1, 'rgba(0, 230, 118, 0.02)');
+        g.beginPath();
+        const firstX = padL + (locSamples[0].timestampSeconds / maxTime) * gw;
+        g.moveTo(firstX, padT + gh);
+        locSamples.forEach((s) => {
+          const x = padL + (s.timestampSeconds / maxTime) * gw;
+          const y = padT + gh * (1 - Math.min(1, s.speedKmh / maxSpdAxis));
+          g.lineTo(x, y);
+        });
+        const lastX = padL + (locSamples[locSamples.length - 1].timestampSeconds / maxTime) * gw;
+        g.lineTo(lastX, padT + gh);
+        g.closePath();
+        g.fillStyle = grad;
+        g.fill();
+
+        // Speed outline
+        g.beginPath();
+        locSamples.forEach((s, idx) => {
+          const x = padL + (s.timestampSeconds / maxTime) * gw;
+          const y = padT + gh * (1 - Math.min(1, s.speedKmh / maxSpdAxis));
+          if (idx === 0) g.moveTo(x, y);
+          else g.lineTo(x, y);
+        });
+        g.strokeStyle = '#00e676';
+        g.lineWidth = 2;
+        g.stroke();
+      }
+
+      // Heart rate line
+      if (hrSamples.length > 0) {
+        g.beginPath();
+        hrSamples.forEach((s, idx) => {
+          const x = padL + (s.timestampSeconds / maxTime) * gw;
+          const norm = Math.max(0, Math.min(1, (s.heartRate - 70) / 140));
+          const y = padT + gh * (1 - norm);
+          if (idx === 0) g.moveTo(x, y);
+          else g.lineTo(x, y);
+        });
+        g.strokeStyle = '#ff5252';
+        g.lineWidth = 2.6;
+        g.lineCap = 'round';
+        g.stroke();
+      }
+
+      // X-axis time ticks
+      const steps = 4;
+      g.fillStyle = '#94a3b8';
+      g.font = 'bold 11px monospace';
+      g.textAlign = 'center';
+      for (let i = 0; i <= steps; i++) {
+        const sec = Math.round((maxTime * i) / steps);
+        const x = padL + (gw * i) / steps;
+        g.fillText(formatTime(sec), x, h - 8);
+      }
+    }
+
+    function drawSummaryPitch(player) {
+      const c = $('summaryPitchCanvas');
+      const g = c.getContext('2d');
+      const w = c.width;
+      const h = c.height;
+      const pad = 18;
+      drawTurfBase(g, w, h, pad);
+
+      // Heatmap trail
+      const trail = Array.isArray(player.trail) ? player.trail : [];
+      for (const [rx, ry] of trail) {
+        const px = pad + rx * (w - pad * 2);
+        const py = pad + ry * (h - pad * 2);
+        const grad = g.createRadialGradient(px, py, 2, px, py, 22);
+        grad.addColorStop(0, 'rgba(0, 230, 118, 0.30)');
+        grad.addColorStop(0.6, 'rgba(56, 189, 248, 0.10)');
+        grad.addColorStop(1, 'rgba(0, 230, 118, 0)');
+        g.fillStyle = grad;
+        g.beginPath();
+        g.arc(px, py, 22, 0, Math.PI * 2);
+        g.fill();
+      }
+
+      // Real Sprint Vector Arrows (gold for longest sprint!)
+      const sprints = Array.isArray(player.sprints) ? player.sprints : [];
+      if (sprints.length === 0 && trail.length === 0) {
+        g.fillStyle = 'rgba(248, 250, 252, 0.65)';
+        g.font = 'bold 13px sans-serif';
+        g.textAlign = 'center';
+        g.fillText('Nincs rögzített GPS pálya- vagy sprintadat', w / 2, h / 2);
+        return;
+      }
+
+      const longestDist = sprints.length > 0 ? Math.max(...sprints.map((s) => s.distanceMeters || 0)) : 0;
+      for (const sp of sprints) {
+        const sx = pad + sp.startX * (w - pad * 2);
+        const sy = pad + sp.startY * (h - pad * 2);
+        const ex = pad + sp.endX * (w - pad * 2);
+        const ey = pad + sp.endY * (h - pad * 2);
+        const isLongest = sp.distanceMeters === longestDist && longestDist > 0;
+        const color = isLongest ? '#ffb300' : '#00e676';
+
+        g.beginPath();
+        g.arc(sx, sy, isLongest ? 5.5 : 4, 0, Math.PI * 2);
+        g.fillStyle = color;
+        g.fill();
+
+        g.beginPath();
+        g.moveTo(sx, sy);
+        g.lineTo(ex, ey);
+        g.strokeStyle = color;
+        g.lineWidth = isLongest ? 3.8 : 2.6;
+        g.stroke();
+
+        // Arrowhead
+        const angle = Math.atan2(ey - sy, ex - sx);
+        const len = isLongest ? 13 : 10;
+        g.beginPath();
+        g.moveTo(ex, ey);
+        g.lineTo(ex - len * Math.cos(angle - 0.45), ey - len * Math.sin(angle - 0.45));
+        g.lineTo(ex - len * Math.cos(angle + 0.45), ey - len * Math.sin(angle + 0.45));
+        g.closePath();
+        g.fillStyle = color;
+        g.fill();
+
+        // Label badge on longest sprint (or if few sprints)
+        if (isLongest || sprints.length <= 4) {
+          const mx = (sx + ex) / 2;
+          const my = (sy + ey) / 2;
+          const lbl = `${Number(sp.distanceMeters).toFixed(0)}m • ${Number(sp.peakSpeedKmh).toFixed(1)}`;
+          g.font = 'bold 10px sans-serif';
+          const tw = g.measureText(lbl).width + 12;
+          g.fillStyle = 'rgba(6, 12, 20, 0.88)';
+          g.fillRect(mx - tw / 2, my - 10, tw, 18);
+          g.strokeStyle = color;
+          g.lineWidth = 1;
+          g.strokeRect(mx - tw / 2, my - 10, tw, 18);
+          g.fillStyle = isLongest ? '#fde68a' : '#f8fafc';
+          g.textAlign = 'center';
+          g.textBaseline = 'middle';
+          g.fillText(lbl, mx, my - 1);
+        }
+      }
+    }
+
+    function buildFallbackSummaryFromLegacySession(item) {
+      if (item.summary && Array.isArray(item.summary.players)) {
+        return item.summary;
+      }
+      const rawPlayers = Array.isArray(item.players) ? item.players : [];
+      const dur = Math.max(1, Number(item.durationSeconds || 0));
+      const durMin = Math.max(1 / 60, dur / 60);
+      const players = rawPlayers.map((p, idx) => {
+        const dist = Number(p.distanceMeters || 0);
+        const samples = Array.isArray(p.timeSamples) ? p.timeSamples : [];
+        const hrVals = samples.map((s) => s.heartRate).filter((v) => v > 0);
+        const zc = [0, 0, 0, 0, 0];
+        hrVals.forEach((hr) => {
+          if (hr < 120) zc[0]++;
+          else if (hr < 140) zc[1]++;
+          else if (hr < 160) zc[2]++;
+          else if (hr < 180) zc[3]++;
+          else zc[4]++;
+        });
+        const tot = hrVals.length || 1;
+        const zoneDistribution = hrVals.length > 0 ? {
+          z1Percent: Math.round((zc[0] * 100) / tot),
+          z2Percent: Math.round((zc[1] * 100) / tot),
+          z3Percent: Math.round((zc[2] * 100) / tot),
+          z4Percent: Math.round((zc[3] * 100) / tot),
+          z5Percent: Math.round((zc[4] * 100) / tot)
+        } : { z1Percent: 0, z2Percent: 0, z3Percent: 0, z4Percent: 0, z5Percent: 0 };
+        const maxSpd = Number(p.maxSpeedKmh || 0);
+        const maxHr = Number(p.maxHeartRate || p.heartRate || 0);
+        const avgHr = Number(p.avgHeartRate || p.heartRate || 0);
+        return {
+          id: p.id || `legacy_${idx}`,
+          name: p.name || `Játékos #${p.jerseyNumber || idx + 1}`,
+          jerseyNumber: p.jerseyNumber || idx + 1,
+          team: p.team === 'BLACK' || p.team === 'RED' ? 'BLACK' : 'WHITE',
+          role: p.role || 'FWD',
+          hasLocationData: Boolean(p.hasRecordedLocationData || p.hasLocationData || dist > 0),
+          hasRecordedLocationData: Boolean(p.hasRecordedLocationData || p.hasLocationData || dist > 0),
+          distanceMeters: dist,
+          distanceKm: dist / 1000,
+          metersPerMinute: dist / durMin,
+          highIntensityDistanceMeters: 0,
+          maxSpeedKmh: maxSpd,
+          maxSpeedAtSec: 0,
+          avgSpeedKmh: 0,
+          avgMovingSpeedKmh: 0,
+          activeMotionPercent: dist > 0 ? 50 : 0,
+          sprintCount: Number(p.sprintCount || 0),
+          longestSprintMeters: Number(p.longestSprintMeters || 0),
+          longestSprintDurationSec: Number(p.longestSprintDurationSec || 0),
+          longestSprintPeakSpeedKmh: maxSpd,
+          longestSprintAtSec: 0,
+          totalSprintDistanceMeters: Number(p.totalSprintDistanceMeters || 0),
+          heartRate: Number(p.heartRate || 0),
+          minHeartRate: hrVals.length ? Math.min(...hrVals) : avgHr,
+          avgHeartRate: avgHr,
+          maxHeartRate: maxHr,
+          maxHeartRateAtSec: 0,
+          highHrPercent: zoneDistribution.z4Percent + zoneDistribution.z5Percent,
+          zoneDistribution,
+          performanceScore: Math.min(100, Math.max(10, Math.round((dist / durMin) * 0.4 + maxSpd * 1.6))),
+          sprints: Array.isArray(p.sprints) ? p.sprints : [],
+          trail: Array.isArray(p.trail) ? p.trail : [],
+          timeSamples: samples
+        };
+      });
+
+      const white = players.filter((p) => p.team === 'WHITE');
+      const black = players.filter((p) => p.team === 'BLACK');
+      const totalDist = players.reduce((s, p) => s + p.distanceMeters, 0);
+      const fastest = [...players].sort((a, b) => b.maxSpeedKmh - a.maxSpeedKmh)[0];
+      const maxHrPl = [...players].sort((a, b) => b.maxHeartRate - a.maxHeartRate)[0];
+      const distKing = [...players].sort((a, b) => b.distanceMeters - a.distanceMeters)[0];
+      const sprintKing = [...players].sort((a, b) => b.sprintCount - a.sprintCount)[0];
+      const calmest = players.filter((p) => p.avgHeartRate > 0).sort((a, b) => a.avgHeartRate - b.avgHeartRate)[0];
+      const longestSp = players.filter((p) => p.longestSprintMeters > 0).sort((a, b) => b.longestSprintMeters - a.longestSprintMeters)[0];
+
+      const makeTeam = (team, arr) => ({
+        team,
+        playerCount: arr.length,
+        totalDistanceMeters: arr.reduce((s, p) => s + p.distanceMeters, 0),
+        avgDistanceMeters: arr.length ? arr.reduce((s, p) => s + p.distanceMeters, 0) / arr.length : 0,
+        maxSpeedKmh: arr.length ? Math.max(...arr.map((p) => p.maxSpeedKmh)) : 0,
+        totalSprints: arr.reduce((s, p) => s + p.sprintCount, 0),
+        longestSprintMeters: arr.length ? Math.max(...arr.map((p) => p.longestSprintMeters)) : 0,
+        avgHeartRate: arr.length ? Math.round(arr.reduce((s, p) => s + p.avgHeartRate, 0) / arr.length) : 0,
+        maxHeartRate: arr.length ? Math.max(...arr.map((p) => p.maxHeartRate)) : 0,
+        avgPerformanceScore: arr.length ? Math.round(arr.reduce((s, p) => s + p.performanceScore, 0) / arr.length) : 0
+      });
+
+      return {
+        gameKey: item.id || 'legacy',
+        title: item.title || 'Mentett edzés',
+        dateFormatted: item.dateFormatted || '',
+        durationSeconds: dur,
+        pitchConfig: FIXED_PITCH,
+        sprintThresholdKmh: LIVE_SPRINT_THRESHOLD_KMH,
+        totals: {
+          participantCount: players.length,
+          whiteCount: white.length,
+          blackCount: black.length,
+          totalDistanceMeters: totalDist,
+          totalDistanceKm: totalDist / 1000,
+          totalSprints: players.reduce((s, p) => s + p.sprintCount, 0),
+          longestSprintMeters: longestSp ? longestSp.longestSprintMeters : 0,
+          longestSprintPlayerName: longestSp ? longestSp.name : '',
+          topSpeedKmh: fastest ? fastest.maxSpeedKmh : 0,
+          topSpeedPlayerName: fastest ? fastest.name : '',
+          maxHeartRate: maxHrPl ? maxHrPl.maxHeartRate : 0,
+          maxHeartRatePlayerName: maxHrPl ? maxHrPl.name : '',
+          avgHeartRate: Number(item.avgHeartRate || 0)
+        },
+        awards: [
+          { key: 'FASTEST', icon: '⚡', title: 'Leggyorsabb játékos', subtitle: 'TOP SEBESSÉG', accent: 'amber', playerId: fastest?.id || null, playerName: fastest?.name || '--', team: fastest?.team || null, jerseyNumber: fastest?.jerseyNumber || null, valueText: fastest?.maxSpeedKmh ? `${fastest.maxSpeedKmh.toFixed(1)} km/h` : '--', detailText: 'Mentett csúcssebesség' },
+          { key: 'LONGEST_SPRINT', icon: '🚀', title: 'Leghosszabb sprint', subtitle: 'SPRINT TÁV', accent: 'emerald', playerId: longestSp?.id || null, playerName: longestSp?.name || 'Korábbi mentés', team: longestSp?.team || null, jerseyNumber: longestSp?.jerseyNumber || null, valueText: longestSp ? `${longestSp.longestSprintMeters.toFixed(1)} m` : '0 m', detailText: 'Új meccsektől részletesen mérve' },
+          { key: 'HIGHEST_HR', icon: '❤️‍🔥', title: 'Legmagasabb pulzus', subtitle: 'VÖRÖS ZÓNA', accent: 'red', playerId: maxHrPl?.id || null, playerName: maxHrPl?.name || '--', team: maxHrPl?.team || null, jerseyNumber: maxHrPl?.jerseyNumber || null, valueText: maxHrPl?.maxHeartRate ? `${maxHrPl.maxHeartRate} bpm` : '--', detailText: `Átlag: ${maxHrPl?.avgHeartRate || '--'} bpm` },
+          { key: 'MOST_DISTANCE', icon: '🏃', title: 'Legtöbbet futó', subtitle: 'MARATONISTA', accent: 'sky', playerId: distKing?.id || null, playerName: distKing?.name || '--', team: distKing?.team || null, jerseyNumber: distKing?.jerseyNumber || null, valueText: distKing ? formatDist(distKing.distanceMeters) : '0 m', detailText: 'Legnagyobb össztáv' },
+          { key: 'SPRINT_KING', icon: '💥', title: 'Sprintkirály', subtitle: 'ROBBANÉKONYSÁG', accent: 'purple', playerId: sprintKing?.id || null, playerName: sprintKing?.name || '--', team: sprintKing?.team || null, jerseyNumber: sprintKing?.jerseyNumber || null, valueText: sprintKing ? `${sprintKing.sprintCount} db` : '0 db', detailText: 'Összes rögzített sprint' },
+          { key: 'CALMEST_ENGINE', icon: '🧊', title: 'Jégideg', subtitle: 'LEGALACSONYABB ÁTL. PULZUS', accent: 'cyan', playerId: calmest?.id || null, playerName: calmest?.name || '--', team: calmest?.team || null, jerseyNumber: calmest?.jerseyNumber || null, valueText: calmest ? `${calmest.avgHeartRate} bpm` : '--', detailText: 'Nyugodt szívritmus' }
+        ],
+        insights: [
+          {
+            id: 'legacy-dist',
+            icon: '🏟️',
+            category: 'Pálya-hasonlat',
+            title: `${formatDist(totalDist)} összesített mezőnytáv`,
+            detail: `Ez ${(totalDist / FIXED_PITCH.lengthMeters).toFixed(1)} db 40m-es kispálya-hossznak felel meg.`
+          }
+        ],
+        teamComparison: { white: makeTeam('WHITE', white), black: makeTeam('BLACK', black) },
+        players
+      };
+    }
+
+    /* ─── SESSION & GAME API ACTIONS ──────────────────────────────────────── */
+    async function openSession() {
+      const title = $('sessionTitleInput').value.trim() || '5v5 Edzés';
+      const res = await fetch('/api/active-session/open', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title, coachPlatform: 'WEB' })
+      });
+      const json = await res.json();
+      if (json.status === 'SUCCESS') {
+        state.activeSession = json.data;
+        state.trackedStats.clear();
+        state.visualPos.clear();
+        state.lastSavedGameKey = null;
+        state.latestGameSummary = null;
+        closeSummaryView();
+        showToast(`Session elindítva! Kód: ${json.data.code} (Játékosok csatlakozhatnak)`);
+        renderSessionControls();
+      }
+    }
+
+    async function closeSession() {
+      const res = await fetch('/api/active-session/close', { method: 'POST' });
+      const json = await res.json();
+      if (json.status === 'SUCCESS') {
+        state.activeSession = null;
+        state.livePlayers = [];
+        state.trackedStats.clear();
+        state.visualPos.clear();
+        state.selectedPlayerId = null;
+        state.lastSavedGameKey = null;
+        state.latestGameSummary = null;
+        closeSummaryView();
+        showToast('Session bezárva (mentés nélkül).');
+        renderSessionControls();
+        renderRosters();
+        renderSelectedPlayer();
+      }
+    }
+
+    async function startGame() {
+      const res = await fetch('/api/active-session/game/start', { method: 'POST' });
+      const json = await res.json();
+      if (json.status === 'SUCCESS') {
+        if (state.activeSession?.status === 'FINISHED' || state.activeSession?.status === 'LOBBY') {
+          state.trackedStats.clear();
+          state.lastSampleRecordedSecond = -1;
+          state.latestGameSummary = null;
+        }
+        state.activeSession = json.data;
+        closeSummaryView();
+        showToast(`Játék #${json.data.gameNumber || 1} elindítva!`);
+        renderSessionControls();
+      }
+    }
+
+    async function pauseGame() {
+      const res = await fetch('/api/active-session/game/pause', { method: 'POST' });
+      const json = await res.json();
+      if (json.status === 'SUCCESS') {
+        state.activeSession = json.data;
+        showToast('Játék szüneteltetve.');
+        renderSessionControls();
+      }
+    }
+
+    async function endGame() {
+      const res = await fetch('/api/active-session/game/end', { method: 'POST' });
+      const json = await res.json();
+      if (json.status === 'SUCCESS') {
+        state.activeSession = json.data;
+        if (json.summary) {
+          state.latestGameSummary = json.summary;
+          openSummaryView(json.summary, false);
+        }
+        showToast('Játék vége! Elkészült a teljesítmény-összesítés.');
+        renderSessionControls();
+      }
+    }
+
+    async function saveGame() {
+      if (!state.activeSession) return;
+      const summary = state.latestGameSummary;
+      const snapshotPlayers = summary?.players?.length
+        ? summary.players
+        : state.livePlayers.map((p) => {
+            const st = state.trackedStats.get(p.playerId);
+            const avgHr = st && st.hrCount > 0 ? Math.round(st.hrSum / st.hrCount) : (p.currentHeartRate || 0);
+            return {
+              id: p.playerId,
+              name: p.playerName,
+              jerseyNumber: p.jerseyNumber,
+              team: p.team,
+              role: p.role,
+              heartRate: p.currentHeartRate || 0,
+              maxHeartRate: st ? st.maxHr : (p.currentHeartRate || 0),
+              avgHeartRate: avgHr,
+              maxSpeedKmh: st ? st.maxSpeed : (p.currentSpeedKmh || 0),
+              currentSpeedKmh: p.currentSpeedKmh || 0,
+              sprintCount: st ? st.sprints : 0,
+              distanceMeters: p.distanceMeters || 0,
+              hasLocationData: Boolean(p.hasLocationData),
+              hasRecordedLocationData: Boolean(st?.hasRecordedLocationData || p.hasLocationData),
+              timeSamples: st ? st.samples : []
+            };
+          });
+
+      const totalDistanceKm = summary
+        ? summary.totals.totalDistanceKm
+        : snapshotPlayers.reduce((sum, p) => sum + (p.distanceMeters || 0), 0) / 1000;
+      const avgHeartRate = summary
+        ? summary.totals.avgHeartRate
+        : (() => {
+            const hrs = snapshotPlayers.map((p) => p.avgHeartRate).filter((v) => v > 0);
+            return hrs.length > 0 ? Math.round(hrs.reduce((a, b) => a + b, 0) / hrs.length) : 0;
+          })();
+      const totalSprints = summary
+        ? summary.totals.totalSprints
+        : snapshotPlayers.reduce((sum, p) => sum + (p.sprintCount || 0), 0);
+      const mvp = [...snapshotPlayers].sort((a, b) => (b.maxSpeedKmh || 0) - (a.maxSpeedKmh || 0))[0];
+
+      const res = await fetch('/api/sessions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: summary?.title || `${state.activeSession.title} (#${state.activeSession.gameNumber || 1})`,
+          durationSeconds: summary?.durationSeconds ?? state.activeSession.elapsedSeconds,
+          totalDistanceKm,
+          avgHeartRate,
+          totalSprints,
+          mvpName: mvp ? mvp.name : '',
+          mvpSpeedKmh: mvp ? mvp.maxSpeedKmh : 0,
+          players: snapshotPlayers,
+          summary,
+          deviceType: 'WEB_COACH'
+        })
+      });
+      const json = await res.json();
+      if (json.status === 'SUCCESS') {
+        state.lastSavedGameKey = currentGameKey();
+        showToast('Játék és a teljes összesítés elmentve az adatbázisba!');
+        renderSessionControls();
+        fetchHistory();
+      } else {
+        showToast('Mentési hiba!');
+      }
+    }
+
+    async function calibratePitch() {
+      const res = await fetch('/api/active-session/calibrate-pitch', { method: 'POST' });
+      const json = await res.json();
+      if (json.status === 'SUCCESS') {
+        state.trackedStats.forEach((st) => { st.trail = []; });
+        showToast('40×20m kispálya középpont kalibrálva a játékosokra!');
+      }
+    }
+
+    function exportSummaryJson() {
+      if (!state.viewedSummary) return;
+      const blob = new Blob([JSON.stringify(state.viewedSummary, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `meccs_osszesites_${(state.viewedSummary.dateFormatted || 'export').replace(/[: ]/g, '_')}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Összesítés JSON letöltve.');
+    }
+
+    async function fetchHistory() {
+      try {
+        const res = await fetch('/api/sessions');
+        const json = await res.json();
+        const list = Array.isArray(json.data) ? json.data : [];
+        state.historyItems = list;
+        if (list.length === 0) {
+          $('historyList').innerHTML = '<div style="color: var(--text-muted); font-size: 13px;">Még nincs mentett játék.</div>';
+          return;
+        }
+        $('historyList').innerHTML = list.slice(0, 8).map((item, idx) => {
+          const sum = item.summary;
+          const topSpd = sum?.totals?.topSpeedKmh || item.mvpSpeedKmh || 0;
+          const longSp = sum?.totals?.longestSprintMeters || 0;
+          return `
+            <div class="history-item" data-history-idx="${idx}">
+              <div style="font-weight:800;font-size:14px;color:var(--text)">${escapeHtml(item.title || 'Edzés')}</div>
+              <div style="color:var(--text-muted)">${escapeHtml(item.dateFormatted || '')}</div>
+              <div style="margin-top:2px;color:var(--emerald);font-weight:800">
+                Idő: ${formatTime(item.durationSeconds || 0)} • Játékosok: ${(item.players || []).length}
+              </div>
+              <div style="color:var(--text-secondary)">
+                Táv: ${item.totalDistanceKm != null ? Number(item.totalDistanceKm).toFixed(2) + ' km' : '--'} • Top: ${topSpd > 0 ? Number(topSpd).toFixed(1) + ' km/h' : '--'}${longSp > 0 ? ` • Max sp: ${Number(longSp).toFixed(1)}m` : ''}
+              </div>
+              <div class="history-open-cue">
+                <span>Átl. pulzus: ${item.avgHeartRate || '--'} bpm</span>
+                <span>📊 Megnyitás →</span>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        $('historyList').querySelectorAll('[data-history-idx]').forEach((card) => {
+          card.addEventListener('click', () => {
+            const idx = Number(card.getAttribute('data-history-idx'));
+            const item = state.historyItems[idx];
+            if (item) {
+              openSummaryView(buildFallbackSummaryFromLegacySession(item), true);
+            }
+          });
+        });
+      } catch (e) {
+        $('historyList').innerHTML = '<div style="color: var(--text-muted); font-size: 13px;">Előzmények nem érhetők el.</div>';
+      }
+    }
+
+    /* ─── EVENT BINDINGS ──────────────────────────────────────────────────── */
+    $('btnCopyUrl').addEventListener('click', () => {
+      navigator.clipboard?.writeText(state.wifiUrl);
+      showToast(`Másolva: ${state.wifiUrl}`);
+    });
+    $('btnOpenSession').addEventListener('click', openSession);
+    $('btnCloseSession').addEventListener('click', closeSession);
+    $('btnStartGame').addEventListener('click', startGame);
+    $('btnPauseGame').addEventListener('click', pauseGame);
+    $('btnEndGame').addEventListener('click', endGame);
+    $('btnOpenSummary').addEventListener('click', () => {
+      if (state.latestGameSummary) openSummaryView(state.latestGameSummary, false);
+      else fetchLatestServerSummary(true);
+    });
+    $('btnSaveGame').addEventListener('click', saveGame);
+    $('btnCalibratePitch').addEventListener('click', calibratePitch);
+    $('btnRefreshHistory').addEventListener('click', fetchHistory);
+
+    // Summary View Controls
+    $('btnSumSave').addEventListener('click', saveGame);
+    $('btnSumBack').addEventListener('click', closeSummaryView);
+    $('btnSumPrint').addEventListener('click', () => window.print());
+    $('btnSumJson').addEventListener('click', exportSummaryJson);
+    $('btnSumCloseSession').addEventListener('click', closeSession);
+
+    $('sumTableHead').querySelectorAll('th[data-sort]').forEach((th) => {
+      th.addEventListener('click', () => {
+        const key = th.getAttribute('data-sort');
+        if (state.summarySortKey === key) {
+          state.summarySortDir = state.summarySortDir === 'desc' ? 'asc' : 'desc';
+        } else {
+          state.summarySortKey = key;
+          state.summarySortDir = key === 'name' ? 'asc' : 'desc';
+        }
+        renderSummaryTable();
+      });
+    });
+
+    fetchServerInfo();
+    fetchHistory();
+    renderRosters();
+    connectLiveStream();
+    setInterval(pollLiveFallback, 1000);
+    requestAnimationFrame(renderPitchLoop);
+  </script>
+</body>
+</html>
